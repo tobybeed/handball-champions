@@ -75,7 +75,7 @@ class Duel extends RL.games.handball {
 }
 RL.games.duel = class extends Duel {
   static info = {
-    name: 'HANDBALL CHAMPIONS 26', title: 'One on one', play: 'Play', aka: 'You against the computer, first to 11', spot: { x: -16, z: 3 }, a: 'Hit', b: '', c: 'Slog', off: 'Step off', length: 'First to 11',
+    name: 'HANDBALL CHAMPIONS 26', title: 'Training', play: 'Training', aka: 'You against the computer, first to 11', spot: { x: -16, z: 3 }, a: 'Hit', b: '', c: 'Slog', off: 'Step off', length: 'First to 11',
     how: ['Run to the ball after it bounces in your square, then press Hit when the meter above you is in the green. It’s green or miss, and the green shrinks on harder levels.', 'Hold a direction to place it: left, right, deep or short. Make them run.', 'Slog is a rocket that’s nearly impossible to return, but only if you stop the meter in the small gold block.'],
     rule: 'Your hit has to bounce in your own square first, then in theirs. Miss it, double it or hit it out and they get the point. Win a point and you serve. First to 11, win by two.',
   };

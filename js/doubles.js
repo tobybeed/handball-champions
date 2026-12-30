@@ -199,9 +199,9 @@ RL.duo = {
   // Tournament: the friend online who has joined me.
   friend() { const p = this.tb?.k && this.tb.s[2] ? RL.net.peer(this.tb.s[2]) : null; return p && { name: RL.net.name(p), look: RL.net.look(p.presence.lk) }; },
   spots() { return this.together ? [3, 2, 1, 0] : [3, 1, 2, 0]; },
-  note() { const t = this.tables()[0]; return t ? `${RL.net.name(t.p)} needs players` : 'You and a teammate'; },
+  note() { const t = this.tables()[0]; return t ? `${RL.net.name(t.p)} needs players` : 'Online or offline teams'; },
   open() {
-    RL.audio.wake(); RL.audio.blip(); RL.net.connect(); RL.ui.show(`<h2>2v2</h2><p class="aka">Two on each side, first to 11</p><p>Play with a friend on your team, or against each other. The computer fills any empty places.</p><div id="ways"><button data-w="duo"><b>On your own</b><small>With a computer teammate</small></button><button data-w="duoLocal"><b>Same computer</b><small>2 to 4 players</small></button><button data-w="net"><b>Online</b><small id="waynote"></small></button></div>`, [['Back', () => { RL.net.onchange = null; RL.ui.hide(); }]]);
+    RL.audio.wake(); RL.audio.blip(); RL.net.connect(); RL.ui.show(`<h2>2v2</h2><p class="aka">Two on each side, first to 11</p><p>Play with a friend on your team, or against each other. The computer fills any empty places.</p><div id="ways"><button data-w="duo"><b>On your own</b><small>With a computer teammate</small></button>${RL.phone ? '' : '<button data-w="duoLocal"><b>Same computer</b><small>2 to 4 players</small></button>'}<button data-w="net"><b>Online</b><small id="waynote"></small></button></div>`, [['Back', () => { RL.net.onchange = null; RL.ui.hide(); }]]);
     const w = $('ways'); w.querySelectorAll('button').forEach((b) => (b.onclick = () => { RL.net.onchange = null; b.dataset.w === 'net' ? this.lobby() : RL.free(b.dataset.w); })); w.firstChild.focus({ preventScroll: true });
     const draw = () => { const e = $('waynote'); if (!e) { RL.net.onchange = null; return; } const t = this.tables()[0]; e.textContent = t ? `${RL.net.name(t.p)} needs players` : 'With friends'; }; RL.net.onchange = draw; draw();
   },

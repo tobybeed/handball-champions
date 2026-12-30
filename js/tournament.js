@@ -43,7 +43,7 @@ const T = (RL.cup = {
   // The prize for three tournaments in a row, kept for good.
   get prize() { return this.state(false).best >= 3 || this.state(true).best >= 3; },
   // For the button on the home screen.
-  note() { const a = this.state(false), b = this.state(true); return a.on ? `${this.view(a.on).round} next` : b.on ? `2v2 ${this.view(b.on).round.toLowerCase()} next` : a.streak || b.streak ? `${Math.max(a.streak, b.streak)} in a row!` : 'Solo or 2v2 knockout'; },
+  note(duo) { const s = this.state(duo); return s.on ? `${this.view(s.on).round} next` : s.streak ? `${s.streak} in a row!` : duo ? 'with a friend' : 'Training knockout'; },
 
   // ---- names and faces ----
   mateIs() { const D = RL.duo, o = this.last; return this.kind === 'net' && D.friend() ? D.friend() : this.kind === 'here' ? { name: 'Player 2', look: (D.friends[1] ||= Kid.deal()) } : { name: o?.mate, look: cast(o?.mate) }; },
@@ -67,17 +67,20 @@ const T = (RL.cup = {
     return `<svg class="cupLogo" viewBox="-12 0 144 124" aria-hidden="true"><defs><linearGradient id="${g}" x2="0" y2="1"><stop offset="0" stop-color="#fff5b3"/><stop offset=".47" stop-color="#ffd04b"/><stop offset=".57" stop-color="#ffb123"/><stop offset="1" stop-color="#e87a10"/></linearGradient></defs><g fill="url(#${g})">${leaf(1)}${leaf(-1)}</g><path d="M60 5L101 17V60Q101 93 60 114Q19 93 19 60V17Z" fill="#141022" stroke="url(#${g})" stroke-width="5" stroke-linejoin="round"/><circle cx="60" cy="35" r="14.500" fill="#f5fbff"/><path d="M47 29Q60 38 73 29M60 20.500V34" fill="none" stroke="#141022" stroke-width="2.600"/><path d="M41 48H31Q31 66 47 67M79 48H89Q89 66 73 67" fill="none" stroke="url(#${g})" stroke-width="5"/><path d="M39 42H81V54Q80 74 65 77V85H73L77 95H43L47 85H55V77Q40 74 39 54Z" fill="url(#${g})"/><path d="M60 47.500l3 6.200 6.800.9-5 4.700 1.300 6.700-6.100-3.300-6.100 3.300 1.300-6.700-5-4.700 6.800-.9z" fill="#141022"/></svg>`;
   },
   // Every tournament card has the badge on top and its own gold look.
-  show(html, actions) { Input.joining = null; RL.ui.show(`<header>${this.logo()}<b class="cupWord">Tournament</b></header>${html}`, actions); RL.ui.els.card.firstChild.classList.add('wide', 'cup'); this.faces(); },
+  show(html, actions) { Input.joining = null; RL.ui.show(`<header>${this.logo()}<b class="cupWord">${this.duo || this.leader ? '2v2 Tournament' : 'Solo Cup'}</b></header>${html}`, actions); RL.ui.els.card.firstChild.classList.add('wide', 'cup'); this.faces(); },
   home() { return ['Back to the start', () => RL.toTitle()]; },
   // The three cups on the way to the bonus.
   road() { const at = this.next(), on = this.s.on?.cup ?? at; return `<div id="road">${CUPS.map((c, i) => `<div class="${i < on ? 'done' : i === on ? 'now' : ''}"><b>${c.name}</b><small>${i < on ? 'Won' : `${2 ** rounds(i, this.duo)} ${this.duo ? 'teams' : 'players'}`}</small></div>`).join('')}</div>`; },
   // The tournament section: where you enter, and the card before each match.
-  open() {
+  open(duo) {
+    if (duo !== undefined) this.duo = duo; return this.card();
+  },
+  card() {
     RL.audio.wake(); RL.audio.blip(); this.leader = null; RL.net.connect(); const n = this.now, s = this.s, duo = this.duo; if (!duo) RL.duo.leave(); this.sync();
-    const back = RL.mode === 'title' ? ['Back', () => { RL.net.onchange = null; RL.duo.leave(); RL.ui.hide(); RL.ui.drawPicks(); }] : this.home(), modes = `<div id="sides" role="group" aria-label="Kind of tournament"><button data-m="" aria-pressed="${!duo}">Solo</button><button data-m="1" aria-pressed="${duo}">2v2</button></div>`;
-    if (n) this.show(`${modes}<h2>${n.round}</h2><p class="lvl">${n.cup.name}</p>${this.versus(n)}${duo ? '<b id="mateq">Your teammate</b><div id="mates" role="group" aria-label="Your teammate"><button data-w="ai">Computer</button><button data-w="here">Friend here</button><button data-w="net">Friend online</button></div><div id="matepane"></div>' : ''}${this.bracket(s.on)}`, [['Play', () => this.play()], back]);
-    else this.show(`${modes}<h2>${CUPS[this.next()].name}</h2><p class="lvl">${2 ** rounds(this.next(), duo)} ${duo ? 'teams of two' : 'players'}, ${rounds(this.next(), duo)} matches, first to 11</p>${this.road()}<p>${duo ? 'Play with a computer teammate, a friend on this computer or a friend online. ' : ''}Lose a match and you’re out.</p><p class="fine">It gets harder as you go. ${this.prize ? 'You’ve unlocked the gold laurel. It’s in Hats and glasses.' : 'Win 3 tournaments in a row for a bonus.'}</p>${s.wins ? `<p class="aka">Tournaments won: ${s.wins}. Best streak: ${s.best}.</p>` : ''}`, [['Enter', () => { this.start(); this.open(); }], back]);
-    $('sides').querySelectorAll('button').forEach((b) => (b.onclick = () => { this.duo = !!b.dataset.m; this.open(); $('sides').querySelector('[aria-pressed=true]').focus({ preventScroll: true }); })); RL.net.onchange = null; if (n && duo) this.mates();
+    const back = RL.mode === 'title' ? ['Back', () => { RL.net.onchange = null; RL.duo.leave(); RL.ui.hide(); RL.ui.drawPicks(); }] : this.home(), modes = duo ? '' : '<p class="aka">Solo training tournament</p>';
+    if (n) this.show(`${modes}<h2>${n.round}</h2><p class="lvl">${n.cup.name}</p>${this.versus(n)}${duo ? '<b id="mateq">Your teammate</b><div id="mates" role="group" aria-label="Your teammate"><button data-w="net">Friend online</button>' + (RL.phone ? '' : '<button data-w="here">Friend here</button>') + '<button data-w="ai">Computer</button></div><div id="matepane"></div>' : ''}${this.bracket(s.on)}`, [['Play', () => this.play()], back]);
+    else this.show(`${modes}<h2>${CUPS[this.next()].name}</h2><p class="lvl">${2 ** rounds(this.next(), duo)} ${duo ? 'teams of two' : 'players'}, ${rounds(this.next(), duo)} matches, first to 11</p>${this.road()}<p>${duo ? `<b>Play online with a friend</b>${RL.phone ? '' : ', with one on this computer,'} or with a computer teammate. ` : ''}Lose a match and you’re out.</p><p class="fine">It gets harder as you go. ${this.prize ? 'You’ve unlocked the gold laurel. It’s in Hats and glasses.' : 'Win 3 tournaments in a row for a bonus.'}</p>${s.wins ? `<p class="aka">Tournaments won: ${s.wins}. Best streak: ${s.best}.</p>` : ''}`, [['Enter', () => { this.start(); this.open(); }], back]);
+    RL.net.onchange = null; if (n && duo) this.mates();
   },
   play() { const D = RL.duo; if (!this.duo) return RL.free('cup'); if (this.kind === 'ai') return RL.free('cupDuo'); if (this.kind === 'here') return D.pair().every((s) => s.dev) && RL.free('cupHere'); if (D.friend()) { RL.net.onchange = null; D.play(); } },
   // Choosing who plays beside you.

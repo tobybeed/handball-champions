@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <title>HANDBALL CHAMPIONS 26</title>
 <meta name="description" content="HANDBALL CHAMPIONS 26: a competitive neon 3D browser game of one on one handball, also called downball, played by serious human and animal athletes in a glowing arena. Customize your player (fur, face, hair, clothes, shoes, hats, extras), choose one of seven difficulty levels from Beginner to Ultimate, and rally a ball of light across two glowing squares against the computer, a friend on the same computer, or a friend online who has this page open too, play 2v2 with friends or the computer, or win a knockout tournament. First to 11 wins. Works with keyboard, Xbox controller or touch.">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Handball 26">
+<link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" type="image/png" href="icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Tektur:wght@700;800&display=swap">
 <style>
 :root{--maroon:#7a1f2b;--deep:#561119;--gold:#ffc52e;--ink:#2a1216;--paper:#fffdf6;--head:"Lilita One",Impact,"Arial Black",sans-serif}
@@ -203,6 +205,25 @@ h1:has(.hcBrand){padding:clamp(8px,2vh,20px) 0 0;line-height:0;flex:none}
 body:has(.snd) #tools [data-snd]{visibility:hidden}@media(max-width:700px){body[data-view=title] #full{display:none}}
 #allstats{touch-action:pan-y}.touch .meter *{filter:none}#codebar b{-webkit-user-select:all}
 @media(max-width:700px) and (min-height:521px) and (max-height:625px){#gap{min-height:54px}#gap .turnZoom{display:flex}#opts{height:106px}}
+/* ---- keep clear of the notch, the rounded corners and the bar at the bottom of a phone. All 0 on a computer ---- */
+:root{--st:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px)}
+#title,#card{border:solid transparent;border-width:var(--st) var(--sr) 0 var(--sl);background-origin:border-box}#card{border-bottom-width:var(--sb)}
+#title #foot{border:solid transparent;border-width:0 var(--sr) max(0px,var(--sb) - 8px) var(--sl);background-origin:border-box;width:calc(100% + var(--sl) + var(--sr));margin:0 calc(-1*var(--sr)) 0 calc(-1*var(--sl))}
+#info,#step{margin:var(--st) 0 0 var(--sl)}#clock{margin-top:var(--st)}#tools{margin:var(--st) var(--sr) 0 0}#acts{margin:0 var(--sr) var(--sb) 0}#tip,#stam{margin-bottom:var(--sb)}
+@media(max-width:700px){body[data-view=title] #getapp{position:absolute;right:54px;top:54px;height:46px}}
+@media(max-width:999px) and (min-height:521px){#title #foot #picks:not(:has(>:nth-child(4))){grid-template-columns:repeat(3,1fr)}}#getapp span{white-space:nowrap}body:has(#card:not([hidden])) #getapp{visibility:hidden}
+.inapp,.inapp body{height:100vh;-webkit-touch-callout:none}body:not([data-view=title]) #getapp,.getapp body[data-view=title] #full{display:none}#tools #getapp{width:auto;padding:3px 7px;gap:1px;font-size:11px;line-height:1.1;align-content:center;background:var(--acc);color:#04050c}#tools #getapp svg{width:17px;height:17px;fill:#04050c}body:has(.snd) #getapp{visibility:hidden}
+/* ---- the four ways to play: dark glass, a thin line and an icon ---- */
+#foot #picks button{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;align-content:center;justify-items:start;align-items:center;gap:5px 14px;padding:10px 16px;text-align:left;color:#fff;background:linear-gradient(180deg,rgba(24,31,60,.94),rgba(10,13,28,.94));box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),inset 0 -3px 0 -1px var(--acc)}
+#foot #picks button:hover,#foot #picks button:active{background:linear-gradient(180deg,rgba(34,46,86,.96),rgba(14,20,42,.96));box-shadow:inset 0 0 0 2px var(--acc)}
+#foot #picks button svg{grid-row:1/3;width:32px;height:32px;fill:none;stroke:var(--acc);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#foot #picks b{font-size:21px;white-space:nowrap}#foot #picks small{font-weight:500;color:#b4c3dc}
+@media(max-width:1750px){#foot #picks button{gap:6px 9px;padding:10px 13px}#foot #picks button svg{grid-row:1;width:23px;height:23px}#foot #picks b{font-size:18px}#foot #picks small{grid-column:1/3;font-size:13px}}
+#cupbox small{display:flex;align-items:center;gap:7px}#cupbox em{font:700 12px/1 "Chakra Petch",sans-serif;text-transform:uppercase;letter-spacing:.05em;padding:4px 7px;border-radius:6px;background:#2fe38a;color:#04140b}
+@media(max-width:1500px){#cupbox .cupWord{font-size:22px}#cupbox{flex-basis:350px}#cupbox button{gap:10px;padding-right:12px}#cupbox small{font-size:14px}}
+@media(max-width:1200px){#cupbox{flex:0 0 262px}#cupbox small{white-space:nowrap}#cupbox .cupWord{font-size:19px;white-space:nowrap}#cupbox .cupLogo{height:62px}#title #foot{gap:12px;padding-inline:14px}#foot #picks{gap:8px}#foot #picks button{padding:8px 10px;gap:5px 7px}#foot #picks button svg{width:19px;height:19px}#foot #picks b{font-size:16px}#foot #picks small{font-size:12px}}
+@media(max-width:999px) and (min-height:521px){#title #foot #picks:has(>:nth-child(5)){grid-template-columns:repeat(5,1fr)}#cupbox{flex:none}#cupbox .cupWord{font-size:24px}}
+@media(max-width:700px) and (min-height:521px){#title #foot #picks:has(>:nth-child(5)){grid-template-columns:repeat(6,1fr)}#title #foot #picks:has(>:nth-child(5))>*{grid-column:span 2}#title #foot #picks:has(>:nth-child(5))>:nth-child(n+4){grid-column:span 3}}
+@media(max-height:520px){#title #foot{gap:8px!important}#cupbox{flex:0 0 222px}#cupbox button{padding:2px 8px;gap:7px}#cupbox .cupLogo{height:40px}#cupbox .cupWord{font-size:16px}#cupbox small{font-size:11px;gap:5px}#cupbox em{font-size:10px;padding:3px 5px}#foot #picks{gap:6px}#foot #picks button{padding:5px 8px}#foot #picks b{font-size:14px}#foot #picks button svg{width:16px;height:16px}#foot #picks small{font-size:11px}}
 </style>
 </head>
 <body data-view="title">
@@ -266,5 +287,6 @@ body:has(.snd) #tools [data-snd]{visibility:hidden}@media(max-width:700px){body[
 <script src="js/net.js"></script>
 <script src="js/doubles.js"></script>
 <script src="js/main.js"></script><script src="js/stats.js"></script><script src="js/extras.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

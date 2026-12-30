@@ -203,9 +203,10 @@ RL.ui = {
   hide() { Input.joining = null; this.els.card.hidden = true; this.els.card.innerHTML = ''; document.activeElement?.blur?.(); },
   // Cover the screen, swap what's behind, uncover.
   wipe(swap) {
-    const w = this.els.wipe; if (this.wiping) { this.queued = swap; return; } this.wiping = true; const d = RL.reduced ? 1 : 300; w.style.visibility = 'visible';
+    const w = this.els.wipe; if (!this.leaving) { this.leaving = true; this.guard ||= addEventListener('click', (e) => { if (this.leaving) { e.preventDefault(); e.stopImmediatePropagation(); } }, true) || true; } // the old screen's buttons stop working the moment you have chosen where to go
+    if (this.wiping) { this.queued = swap; return; } this.wiping = true; const d = RL.reduced ? 1 : 300; w.style.visibility = 'visible';
     w.animate([{ transform: 'translateX(-104%)' }, { transform: 'translateX(0)' }], { duration: d, easing: 'cubic-bezier(.6,0,.3,1)', fill: 'forwards' });
-    setTimeout(() => { swap(); requestAnimationFrame(() => { w.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(104%)' }], { duration: d, delay: 60, easing: 'cubic-bezier(.6,0,.3,1)', fill: 'forwards' }); setTimeout(() => { w.style.visibility = 'hidden'; this.wiping = false; const q = this.queued; if (q) { this.queued = null; this.wipe(q); } }, d + 80); }); }, d + 20);
+    setTimeout(() => { this.leaving = !!this.queued; swap(); requestAnimationFrame(() => { w.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(104%)' }], { duration: d, delay: 60, easing: 'cubic-bezier(.6,0,.3,1)', fill: 'forwards' }); setTimeout(() => { w.style.visibility = 'hidden'; this.wiping = false; const q = this.queued; if (q) { this.queued = null; this.wipe(q); } }, d + 80); }); }, d + 20);
   },
   touch() {
     const zone = $('stick'), nub = $('nub'); let id = null, ox = 0, oy = 0; const R = 52;
@@ -214,7 +215,7 @@ RL.ui = {
     const press = (e) => { if (on.has(e.pointerId)) return; let best = null, bd = NEAR; for (const [k, el] of keys) { if (el.classList.contains('none')) continue; const r = el.getBoundingClientRect(), d = Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) - r.width / 2; if (d < bd) { bd = d; best = [k, el]; } } if (!best) return; e.preventDefault(); const [k, el] = best; on.set(e.pointerId, best); Input.tap[k] = true; Input.press(k); el.classList.add('down'); try { acts.setPointerCapture(e.pointerId); } catch {} };
     const lift = (e) => { const q = on.get(e.pointerId); if (!q) return; on.delete(e.pointerId); if ([...on.values()].some((o) => o[0] === q[0])) return; Input.tap[q[0]] = false; q[1].classList.remove('down'); };
     acts.addEventListener('pointerdown', press); ['pointerup', 'pointercancel'].forEach((n) => addEventListener(n, lift, true));
-    $('pad').addEventListener('touchstart', (e) => e.preventDefault(), { passive: false }); // stops an iPhone treating quick taps and long presses as zooming or selecting
+    $('pad').addEventListener('touchstart', (e) => e.cancelable && e.preventDefault(), { passive: false }); // stops an iPhone treating quick taps and long presses as zooming or selecting
     // The first touch after a controller or keyboard brings the touch buttons back, and counts as a press too.
     addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') Input.use('keys'); else { const back = Input.device !== 'touch'; Input.use('touch'); if (back && RL.playing && !e.target.closest?.('button')) press(e); } RL.audio.wake(); }, true); addEventListener('pointerup', () => RL.audio.wake(), true); // iPhones only let sound start when a finger lifts
     zone.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; id = e.pointerId; ox = e.clientX; oy = e.clientY; zone.setPointerCapture(id); nub.style.opacity = 1; nub.style.left = `${ox}px`; nub.style.top = `${oy}px`; nub.firstElementChild.style.transform = 'none'; e.preventDefault(); });
@@ -265,6 +266,16 @@ Object.assign(RL, {
     if (this.current === g) { g.render(clamp((this.acc || 0) / H), sim); this.ui.hud(g); }
     this.audio.music(this.mode === 'title'); this.audio.rally(this.mode === 'game' && this.playing && !this.paused); if (!this.playing) this.editor?.work?.(); this.audio.ambience?.(this.mode === 'game' && this.playing); this.fx.update(sim); this.world.update(this.paused ? 0 : dt * Math.min(1, this.timeScale + 0.2), this.time, this.current.kids); this.cam.update(dt, this.time); (this.post || this.renderer).render(this.scene, this.camera);
   },
+  // If this machine can't keep up, trade sharpness for smoothness. If that turns out not to help, the machine is holding every game back (an iPhone in Low Power Mode shows 30 pictures a second), so the sharpness comes back.
+  pace(raw, now) {
+    const P = (this.paced ||= { t: 0, n: 0 }), sharp = (q) => { this.quality = q; this.renderer.setPixelRatio(q); this.size(); };
+    if (now - (this.busyAt ?? -1e9) < 1500 || document.hidden) { P.t = P.n = 0; return; } // drawing clothes is slow for a moment, that's no reason to turn the graphics down
+    if (raw >= 0.25) return; P.t += raw; if (++P.n < 90) return; const each = P.t / P.n; P.t = P.n = 0; if (each <= 1 / (this.phone ? 55 : 48) || (P.held && each < P.held * 1.2)) return;
+    P.was ||= { each, q: this.quality };
+    if (this.quality > (this.phone ? 1.05 : 0.8)) sharp(this.quality > 1 ? Math.max(1, this.quality * 0.75) : 0.75);
+    else if (!P.held && each > P.was.each * 0.92) { P.held = P.was.each; sharp(P.was.q); }
+    else if (this.world.sun.shadow.mapSize.x > 1024) { this.world.sun.shadow.mapSize.set(1024, 1024); this.world.sun.shadow.map?.dispose(); this.world.sun.shadow.map = null; } else RL.lite = true;
+  },
   size() { this.w = innerWidth; this.h = innerHeight; this.renderer.setSize(this.w, this.h, false); this.camera.aspect = this.w / this.h; this.camera.fov = 0; },
   boot() {
     store.load(); const y = store.data.you; if (y && typeof y.name === 'string') Kid.you = { name: y.name.slice(0, 12), look: y.look, ...(typeof MAIN !== 'undefined' ? { main: { ...RL.EDIT.clean(y.main?.kind ? y.main : { glow: y.main?.glow }), name: 'You' } } : {}) }; if (RL.ORDER && !(store.data.v >= 2)) { const m = Kid.you.main; if (m?.cut === 'messy') m.cut = 'buzz'; if (m?.mouth === 'smile') m.mouth = 'calm'; store.data.v = 2; if (m) { store.data.you = { ...Kid.you }; store.save(); } } if (store.data.level >= 0 && store.data.level <= 6) RL.levels.at = store.data.level | 0; for (const id of ORDER) if (store.data[id] >= 0) { store.data[`${id}@3`] ??= store.data[id]; delete store.data[id]; } if (RL.ORDER) [['easy', 1], ['medium', 3], ['hard', 5]].forEach(([o, l]) => { if (store.data[o] >= 0) { store.data[`duel@${l}`] ??= store.data[o]; delete store.data[o]; } }); const cv = $('view'); this.renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: !this.phone, // RL.post smooths the picture anyway
@@ -275,11 +286,7 @@ Object.assign(RL, {
     this.quality = Math.max(nativeScale, extraScale); this.renderer.setPixelRatio(this.quality);
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(42, 1, 0.3, 220); this.cam.init(this.camera); this.size(); addEventListener('resize', () => this.size());
     this.post?.init(this.renderer); this.world.init(this.scene); this.fx.init(this.scene); this.ui.init(); document.body.dataset.view = 'title'; this.load(() => new Hub()); $('loading').remove(); this.audio.wake(); RL.net?.connect(); RL.link?.boot();
-    let last = performance.now(), slow = 0, n = 0; const loop = (now) => {
-      const raw = (now - last) / 1000; last = now; requestAnimationFrame(loop); this.tick(clamp(raw, 0, 0.06));
-      // If this machine can't keep up, trade sharpness for smoothness.
-      if (now - (this.busyAt ?? -1e9) < 1500) slow = n = 0; // drawing clothes is slow for a moment, that's no reason to turn the graphics down
-      else if (raw < 0.25) { slow += raw; if (++n === 90) { if (slow / n > 1 / (this.phone ? 55 : 48) && !document.hidden) { if (this.quality > (this.phone ? 1.05 : 0.8)) { this.quality = this.quality > 1 ? Math.max(1, this.quality * 0.75) : 0.75; this.renderer.setPixelRatio(this.quality); this.size(); } else if (this.world.sun.shadow.mapSize.x > 1024) { this.world.sun.shadow.mapSize.set(1024, 1024); this.world.sun.shadow.map?.dispose(); this.world.sun.shadow.map = null; }  else RL.lite = true; } slow = n = 0; } }
+    let last = performance.now(); const loop = (now) => { const raw = (now - last) / 1000; last = now; requestAnimationFrame(loop); this.tick(clamp(raw, 0, 0.06)); this.pace(raw, now);
     }; requestAnimationFrame(loop); document.addEventListener('visibilitychange', () => { if (document.hidden && RL.playing) RL.pause(); });
   },
 });

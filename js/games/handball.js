@@ -62,7 +62,7 @@ RL.games.handball = class extends Game {
     this.phase = 'wait'; this.rally = this.duel = 0; this.slog = this.b.fire = false; this.seats.forEach((q) => (q.armed = 0)); this.sq.forEach((k) => { k.plan = null; });
     this.after(wait, () => { this.phase = 'serve'; this.serveT = 0; const k = this.sq[this.serving()]; this.b.hold(k); k.ballHand = 0; k.act('carry'); if (this.seatOf(k)) RL.ui.tip(this.serveTip(k)); });
   }
-  serveTip() { return 'Your serve! Aim and press Hit'; }
+  serveTip() { return 'Your serve! Press Hit, then return in the green'; }
   // Works out the push needed for own-square bounce then landing on (tx, tz).
   hit(kid, r, tx, tz, kind = 'normal') {
     const b = this.b, p = b.pos, base = kind === 'slog' ? -1.3 : -3.4;

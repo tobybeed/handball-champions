@@ -86,7 +86,7 @@ RL.games.online = class extends RL.games.versus {
   label() { return `You v ${this.foe.name}${this.pinged ? `, ${Math.round(RL.net.rtt * 1000)} ms` : ''}`; }
   side(i) { return i ? 'you' : this.foe.name; }
   outText(k, mine) { return mine ? `Point to ${this.foe.name}` : 'Your point'; }
-  serveTip(k) { return k === this.me ? 'Your serve! Aim and press Hit' : `${this.foe.name} to serve`; }
+  serveTip(k) { return k === this.me ? 'Your serve! Press Hit, then return in the green' : `${this.foe.name} to serve`; }
   wonText(i) { return (this.head = i ? 'You win!' : `${this.foe.name} wins!`); }
 
   // ---- sending ----

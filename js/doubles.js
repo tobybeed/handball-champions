@@ -105,7 +105,7 @@ RL.games.duoNet = class extends Doubles {
   mySquare() { return this.turn(this.m.mine); }
   cast() { return [0, 1, 2, 3].map((r) => { const g = this.turn(r), s = this.m.seats[g]; return s ? s.look : { ...CAST[this.m.ai[g]] }; }); }
   serving() { const t = this.flip ? 1 - this.srv : this.srv; return this.turn(t * 2 + ((this.pts[this.srv] + 1) % 2)); }
-  serveTip(k) { return k === this.me ? 'Your serve! Aim and press Hit' : `${k.name} to serve`; }
+  serveTip(k) { return k === this.me ? 'Your serve! Press Hit, then return in the green' : `${k.name} to serve`; }
   wonText(i) { return (this.head = super.wonText(i)); }
   rate() { this.head ||= 'Good game'; return 0; }
 

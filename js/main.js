@@ -253,7 +253,19 @@ Object.assign(RL, {
   finish(r) {
     this.playing = false; this.ui.button3(''); const two = this.current.two; if (!two) store.data[starKey(this.id)] = Math.max(store.data[starKey(this.id)] || 0, r.stars); store.save(); const jingle = () => (r.stars ? this.audio.big() : this.audio.sad()); if (two) this.audio.big(); else if (RL.ORDER) jingle(); else { this.audio.bell(2.3); setTimeout(jingle, 2500); }
     const head = [this.current.steppedOff ? 'Fair enough' : 'Rough one', 'Not bad', 'Good on ya', 'Legend'][r.stars], html = two ? `<h2 id="won"></h2><p class="big">${r.notes.join(' ')}</p><p id="netline" aria-live="polite"></p>` : `<h2>${head}</h2><p class="lvl">${RL.levels.name}</p>${stars(r.stars)}<p class="big">${r.score} ${r.score === 1 ? r.unit.replace(/s$/, '') : r.unit}</p><p>${r.notes.join(' ')}</p>`;
-    let ask; const net = this.current.net, again = net ? [this.current.duo ? 'Play again' : 'Rematch', () => ask?.()] : ['Play again', () => this.ui.wipe(() => { this.ui.hide(); this.enter(this.id); this.ui.confirm(); })], home = [ELSE, () => this.toTitle()]; const level = two ? [] : [['Change difficulty', () => this.free(this.id)]]; this.ui.show(html, this.current.steppedOff && !net ? [home, again, ...level] : [again, ...level, home]); if (two) $('won').textContent = this.current.head; if (net) ask = this.current.duo ? RL.duo.again() : RL.net.again();
+    let ask; const net = this.current.net, again = net ? [this.current.duo ? 'Play again' : 'Rematch', () => ask?.()] : ['Play again', () => this.ui.wipe(() => { this.ui.hide(); this.enter(this.id); this.ui.confirm(); })], home = [ELSE, () => this.toTitle()]; const level = two ? [] : [['Change difficulty', () => this.free(this.id)]]; const actions = this.current.steppedOff && !net ? [home, again, ...level] : [again, ...level, home]; const share = this.shareText(two, r); if (share) actions.push(['Share result', () => this.shareResult(share)]); this.ui.show(html, actions); if (two) $('won').textContent = this.current.head; if (net) ask = this.current.duo ? RL.duo.again() : RL.net.again();
+  },
+  // "Share result": one line of result plus the game link — copied to the clipboard, or the share sheet on touch.
+  // Only reads the finished match; it does not touch the hit meter, timing, difficulty or hitboxes.
+  shareText(two, r) {
+    const g = this.current, p = g?.pts; if (!p) return '';
+    const won = p[1] > p[0], kind = Kid.look()?.kind, who = kind && kind !== 'human' ? ` as the ${kind[0].toUpperCase()}${kind.slice(1)}` : '', rally = g.stats?.rally > 1 ? ` · longest rally ${g.stats.rally}` : '';
+    const line = two ? `HANDBALL CHAMPIONS 26 — ${g.head || r?.notes?.[0] || 'Good game'}` : `HANDBALL CHAMPIONS 26 — ${won ? 'beat' : 'lost to'} ${RL.levels.name} ${p[1]}–${p[0]}${who}${rally}`;
+    return `${line}\nPlay it: ${location.href.split('#')[0].split('?')[0]}`;
+  },
+  async shareResult(text) {
+    if (navigator.share && Input.device === 'touch') { try { await navigator.share({ title: 'HANDBALL CHAMPIONS 26', text }); return; } catch { /* cancelled or blocked: fall back to copying */ } }
+    try { await navigator.clipboard.writeText(text); this.ui.tip('Result copied. Paste it anywhere'); } catch { this.ui.tip('Could not copy the result'); }
   },
 
   // Fixed 120 Hz simulation with interpolated drawing: motion is identical on a 60, 120 or 144 Hz screen.

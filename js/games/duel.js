@@ -76,7 +76,7 @@ class Duel extends RL.games.handball {
   outcome(a, b) { return this.two ? `${this.me.name} ${a}, ${this.foe.name} ${b}` : `You ${a}, them ${b}`; }
   // At the end the camera goes in on whoever won.
   update(dt) { super.update(dt); const s = this.star; if (s) { s.stop(); s.face = null; s.yawLock = 0.12; s.look = RL.camera.position; } }
-  camera() { const c = this.C, b = this.b.view, s = this.star; if (s) { const p = s.view; return RL.cam.set(p.x + 0.55, 1.55, p.z + 3.5, p.x, 1.12, p.z, 38, 4.5); } RL.cam.set(c.x + (b.x - c.x) * 0.14, 5.2, c.z + 10.4, c.x + (b.x - c.x) * 0.18, 0.75, c.z - 0.1 + (b.z - c.z) * 0.06, 43, 4); }
+  camera() { const c = this.C, b = this.b.view, s = this.star; if (s) { const p = s.view; return RL.cam.set(p.x + 0.55, 1.55, p.z + 3.5, p.x, 1.12, p.z, 38, 4.5); } RL.cam.set(c.x + (b.x - c.x) * 0.14, 5.2, c.z + 10.4, c.x + (b.x - c.x) * 0.18, 1.3, c.z - 0.1 + (b.z - c.z) * 0.06, 47, 4); }
 }
 RL.games.duel = class extends Duel {
   static info = {

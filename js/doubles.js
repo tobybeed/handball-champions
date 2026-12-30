@@ -49,7 +49,7 @@ class Doubles extends Duel {
   // Far enough back to see all four. Tall screens need to be further back still.
   camera() {
     const c = this.C, b = this.b.view, s = this.star; if (s) { const p = s.view, x = (p.x + this.starX) / 2; return RL.cam.set(x + 0.3, 1.65, p.z + 4.5, x, 1.05, p.z, 38, 4.5); }
-    const t = clamp((1.2 - RL.w / RL.h) / 0.6); RL.cam.set(c.x + (b.x - c.x) * 0.1, 6.2 + t * 2.6, c.z + 11.6 + t * 3, c.x + (b.x - c.x) * 0.13, 0.7, c.z - 0.1 + (b.z - c.z) * 0.06, 43, 4);
+    const t = clamp((1.2 - RL.w / RL.h) / 0.6); RL.cam.set(c.x + (b.x - c.x) * 0.1, 6.2 + t * 2.6, c.z + 11.6 + t * 3, c.x + (b.x - c.x) * 0.13, 1.25, c.z - 0.1 + (b.z - c.z) * 0.06, 47, 4);
   }
   dispose() { super.dispose(); RL.world.wide(RL.COURT.w); }
 }

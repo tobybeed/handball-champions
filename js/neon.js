@@ -143,27 +143,16 @@ function buildArena() {
 }
 
 RL.world = {
-  R: 17.5,
+  R: 16.85,
   init(scene) {
     this.scene = scene; const C = RL.COURT; scene.background = lin('#020208'); RL.camera.layers.enable(1); RL.camera.layers.enable(2); // 1: far scenery, 2: fur, both left out of the mirror
     const far = (m) => { m.traverse((q) => q.layers.set(1)); return m; }, add = (g, m, x = 0, y = 0, z = 0, to = scene) => { const q = new T.Mesh(g, m); q.position.set(x, y, z); to.add(q); return q; };
     this.lights(scene, C); const startScenery=scene.children.length;
-    // sky, stars and the eclipse, tinted by whoever you picked
-    this.sky = add(new T.SphereGeometry(150, 40, 24), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: { uT: U.t, uA: U.a, uB: U.b, uK: U.calm }, vertexShader: 'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `uniform float uT,uK;uniform vec3 uA,uB;varying vec3 vP;${NOISE}
-      void main(){vec3 d=normalize(vP);float hz=exp(-abs(d.y)*5.);vec3 c=mix(vec3(.002,.002,.008),vec3(.018,.008,.05),hz);vec2 q=vec2(atan(d.x,-d.z)*2.2,d.y*4.);
-      float n=ns(q*1.6+uT*.012)*.55+ns(q*3.7-uT*.02)*.3+ns(q*8.)*.15;c+=mix(uA,uB,ns(q*.9+4.))*pow(n,3.4)*.22*(1.-uK*.6)*smoothstep(-.12,.25,d.y+.1);
-      vec3 s=d*95.,i=floor(s);float h=h3(i);c+=step(.988,h)*smoothstep(.45,.0,length(fract(s)-.5))*(.4+.9*pow(.5+.5*sin(uT*1.6+h*4e3),2.))*vec3(.8,.9,1.);
-      vec3 E=normalize(vec3(0.,.2,-1.)),X=vec3(1.,0.,0.),Y=normalize(cross(X,E)*-1.);vec2 e=vec2(dot(d,X),dot(d,Y));float r=length(e),R=.235,a=atan(e.y,e.x);
-      if(d.z<0.){float ray=ns(vec2(a*5.,uT*.16))*.6+ns(vec2(a*13.,uT*.3+3.))*.4;float o=max(r-R,0.);vec3 g=mix(uA,uB,.5+.5*sin(a*2.+uT*.25));
-        float in_=smoothstep(R+.0015,R-.0015,r);c=mix(c,vec3(0.),in_);c+=(1.-in_)*g*(exp(-o*85.)*2.6*(1.-uK)+exp(-o*(9.+ray*13.))*(.24+ray*.5)*(1.-uK*.75));c+=vec3(1.)*exp(-pow(abs(r-R)*260.,2.))*.8*(1.-uK);}
-      gl_FragColor=vec4(c,1.);
-      #include <colorspace_fragment>
-      }` }), C.x, 0, C.z);
+    this.sky = new T.Group(); // no sky indoors: the stadium (stadium.js) is all round
     // the floor: mirror, hexagons, each half of the court in its owner's colour, a dark pool round each player and a glow where the ball lands
     this.rip = Array.from({ length: 6 }, () => new T.Vector4(0, 0, -99, 0)); this.ripC = Array.from({ length: 6 }, () => lin('#fff')); this.ri = 0;
     this.floorU = { uT: U.t, uA: U.a, uB: U.foe, uBall: U.ball, uBallC: U.ballC, uC: { value: V(C.x, 0, C.z) }, uR: { value: this.rip }, uRC: { value: this.ripC }, uM: { value: null }, uOn: { value: 0 }, uRes: { value: new T.Vector2(1, 1) }, uK: U.calm, uCourt: { value: new T.Vector2(C.w / 2, C.d) }, uWho: { value: [0, 1, 2, 3].map(() => new T.Vector2(0, 99)) } };
-    this.floor = add(new T.CircleGeometry(this.R, 96), new T.ShaderMaterial({ uniforms: this.floorU, vertexShader: 'varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
+    this.floor = add(new T.CircleGeometry(this.R, 96).scale(1, 0.9, 1), new T.ShaderMaterial({ uniforms: this.floorU, vertexShader: 'varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
       fragmentShader: `uniform float uT,uOn,uK;uniform vec2 uCourt,uWho[4];uniform vec3 uA,uB,uBall,uBallC,uC;uniform vec4 uR[6];uniform vec3 uRC[6];uniform sampler2D uM;uniform vec2 uRes;varying vec3 vW;${NOISE}
       vec4 hex(vec2 p){vec2 r=vec2(1.,1.7320508),h=r*.5,a=mod(p,r)-h,b=mod(p-h,r)-h,g=dot(a,a)<dot(b,b)?a:b;vec2 q=abs(g);return vec4(.5-max(dot(q,normalize(r)),q.x),0.,p-g);}
       void main(){vec2 p=vW.xz-uC.xz;float r=length(p);vec3 V=normalize(cameraPosition-vW);vec4 h=hex(p*1.45);// Filter against both screen axes so distant hexes fade instead of flickering.
@@ -171,33 +160,28 @@ RL.world = {
       float w=max(.004,.5*max(footprint.x,footprint.y));
       float line=(1.-smoothstep(.011-w,.011+w,h.x))*min(1.,.04/w),cell=h2(floor(h.zw*4.+.5));
       float inC=step(abs(p.x),uCourt.x)*step(abs(p.y),uCourt.y)*uK;vec3 side=mix(mix(uB,uA,smoothstep(-.6,.6,p.y)),p.y>0.?uA:uB,inC);vec3 c=vec3(.0025,.003,.007);float lit=.05+.05*sin(uT*.9+cell*6.3);lit*=smoothstep(17.,5.,r);
-      c+=side*(line*(lit+.035)+step(.93,cell)*(1.-line)*.035*(1.+sin(uT*1.4+cell*90.)))*(1.-uK*(1.-inC)*.6);c+=side*inC*.03;
+      c+=side*inC*(line*(lit*1.5+.07)+step(.93,cell)*(1.-line)*.055*(1.+sin(uT*1.4+cell*90.)));c+=side*inC*.042;
+      // the hall floor round it: satin navy boards, a run-off area and painted lines, brighter where the floodlights fall
+      if(inC<.5){vec2 bd2=vec2(p.x/.62,p.y/3.4);float col=floor(bd2.x);bd2.y+=h1(col)*7.;float pl=h2(vec2(col,floor(bd2.y)));vec2 jf=abs(fract(bd2)-.5),fw=fwidth(vec2(p.x/.62,p.y/3.4));float joint=max(smoothstep(.5-.018-fw.x,.5-.004,jf.x)*min(1.,.05/fw.x),smoothstep(.5-.004-fw.y,.5,jf.y)*min(1.,.02/fw.y));
+        float glow=exp(-dot(p*vec2(.10,.13),p*vec2(.10,.13)));vec3 bdc=mix(vec3(.0030,.0125,.044),vec3(.0050,.021,.070),pl)*(.45+1.5*glow);bdc*=1.-joint*.55;
+        vec2 e=abs(p)-uCourt;float o=length(max(e,0.))+min(max(e.x,e.y),0.),pw=fwidth(o);bdc=mix(bdc,vec3(.004,.032,.088)*(.6+1.2*glow),smoothstep(1.3+pw,1.3,o));bdc+=vec3(.02,.42,.66)*.62*(1.-smoothstep(.022,.022+pw,abs(o-1.3)));bdc+=vec3(.90,.42,.05)*.20*(1.-smoothstep(.016,.016+pw,abs(o-1.45)));float ed=16.85-length(vec2(p.x,p.y/.9));bdc+=vec3(.0,.055,.10)*exp(-ed*1.5);c=bdc;}
       float pool=0.;for(int i=0;i<4;i++){vec2 q=vW.xz-uWho[i];pool=max(pool,exp(-dot(q,q)*1.1));}pool*=uK;c*=1.-pool*.93;
-      for(int i=0;i<6;i++){float a=uT-uR[i].z;if(a<2.2){vec2 q=vW.xz-uR[i].xy;float k=exp(-dot(q,q)*2.2)*exp(-a*4.5)*uR[i].w;c+=uRC[i]*k*(line*1.1+.12);}}
-      float bd=length(vW.xz-uBall.xz);c+=uBallC*(.22*exp(-bd*bd*2.4)+line*.4*exp(-bd*1.5))/(1.+uBall.y*.6);
-      if(uOn>.5){vec2 s=gl_FragCoord.xy/uRes;s.x=1.-s.x;float rough=smoothstep(.0,10.,r);
+      for(int i=0;i<6;i++){float a=uT-uR[i].z;if(a<2.2){vec2 q=vW.xz-uR[i].xy;float k=exp(-dot(q,q)*2.2)*exp(-a*4.5)*uR[i].w;c+=uRC[i]*k*(line*inC*1.1+.12);}}
+      float bd=length(vW.xz-uBall.xz);c+=uBallC*(.22*exp(-bd*bd*2.4)+line*inC*.4*exp(-bd*1.5))/(1.+uBall.y*.6);
+      if(uOn>.5){vec2 s=gl_FragCoord.xy/uRes;s.x=1.-s.x;float rough=.35+.65*smoothstep(.0,10.,r);
       vec2 o=vec2((ns(vW.xz*22.)-.5)*(.001+.0015*rough),.0);
-      float b=.0008+.0016*rough;vec3 m=texture2D(uM,s+o).rgb*.34+texture2D(uM,s+o+vec2(b,b*1.6)).rgb*.22+texture2D(uM,s+o-vec2(b,b*1.6)).rgb*.22+texture2D(uM,s+o+vec2(-b,b*1.6)).rgb*.11+texture2D(uM,s+o+vec2(b,-b*1.6)).rgb*.11;float fr=.2+.8*pow(1.-max(V.y,0.),3.);c+=min(m,vec3(1.6))*fr*(1.-line*.4)*(1.-uK*.6);}
-      c+=side*smoothstep(.09,.0,abs(r-17.25))*1.8*(1.-uK*.8);
-      gl_FragColor=vec4(c,1.);
+      float b=.0008+.0016*rough;vec3 m=texture2D(uM,s+o).rgb*.34+texture2D(uM,s+o+vec2(b,b*1.6)).rgb*.22+texture2D(uM,s+o-vec2(b,b*1.6)).rgb*.22+texture2D(uM,s+o+vec2(-b,b*1.6)).rgb*.11+texture2D(uM,s+o+vec2(b,-b*1.6)).rgb*.11;float fr=.2+.8*pow(1.-max(V.y,0.),3.);c+=min(m,vec3(1.6))*fr*(1.-line*.4)*(1.-uK*.68)*(1.-inC*.45);}
+            gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
       }` }), C.x, 0, C.z); this.floor.rotation.x = -Math.PI / 2;
-    const rim = add(new T.CylinderGeometry(this.R, this.R - 1.4, 1.6, 96, 1, true), skin({ glow: '#5a4bff', glow2: '#00c8ff', skin: 'circuit', far: 1 }), C.x, -0.82, C.z); far(rim);
     // the court: your half glows your colour, theirs glows theirs
     this.cm = ['#00e5ff', '#1f6bff', '#fff'].map(() => new T.MeshBasicMaterial({ toneMapped: false })); this.cm[2].color.set('#fff').multiplyScalar(1.5);
     const bar = (x, z, w, d, i) => { const m = add(new T.PlaneGeometry(w, d), this.cm[i], x, 0.018, z); m.rotation.x = -Math.PI / 2; return m; }, L = 0.075;
     const ends = [], sides = [], split = []; // painted for the 1v1 court, then moved by wide() for doubles
     [1, -1].forEach((s, i) => { ends.push(bar(C.x, C.z + s * C.d, 1, L, i)); [-1, 1].forEach((q) => sides.push([bar(C.x + (q * C.w) / 2, C.z + (s * C.d) / 2, L, C.d, i), q])); split.push(bar(C.x, C.z + (s * C.d) / 2, L * 0.6, C.d, i)); }); ends.push(bar(C.x, C.z, 1, L, 2));
     // How wide the court is. pairs: show the line between two teammates.
-    this.wide = (w, pairs) => { ends.forEach((m) => (m.scale.x = w + L)); sides.forEach(([m, q]) => (m.position.x = C.x + (q * w) / 2)); split.forEach((m) => m.scale.x = pairs ? 1 : 0.0001); this.floorU.uCourt.value.x = w / 2; }; this.wide(C.w);
-    // pylons round the edge
-    this.strips = []; for (let i = 0; i < 12; i++) { const a = ((i + 0.5) / 12) * TAU; if (Math.cos(a) > 0.6) continue; const x = C.x + Math.sin(a) * 15.6, z = C.z + Math.cos(a) * 15.6, H = 5 + (i % 3) * 1.6, g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = a + Math.PI; scene.add(g); const k = i % 2 ? ['#ff00c8', '#7a3dff'] : ['#00e0ff', '#2f6bff'];
-      const m = add(new T.CylinderGeometry(0.16, 0.42, H, 4, 1), skin({ glow: k[0], glow2: k[1], skin: 'none', far: 1 }), 0, H / 2, 0, g); m.rotation.y = Math.PI / 4; const s = add(new T.BoxGeometry(0.07, H * 0.84, 0.05), new T.MeshBasicMaterial({ color: lin(k[0]), toneMapped: false }), 0, H * 0.48, 0.24, g); s.rotation.x = -0.05; this.strips.push({ s, c: lin(k[0]), o: i }); add(G.oct(0.24), hot(k[0], 1.8, 0.22, 1), 0, H + 0.45, 0, g); }
-    // broken rock hanging in the void
-    this.rocks = []; for (let i = 0; i < 26; i++) { const a = rand(2.1, 4.2) + (i % 2 ? 0 : 0.0), d = rand(24, 58), s = rand(0.5, 2.6), k = pick([['#7a3dff', '#ff3df2'], ['#00c8ff', '#2f6bff'], ['#ff00c8', '#7a3dff']]), m = far(add(G.oct(1), skin({ glow: k[0], glow2: k[1], skin: 'none', far: 1 }), C.x + Math.sin(a) * d, rand(-5, 15), C.z + Math.cos(a) * d)); m.scale.set(s * 0.8, s * rand(1, 2.6), s * 0.8); m.rotation.set(rand(3), rand(3), rand(-0.4, 0.4)); this.rocks.push({ m, y: m.position.y, o: rand(9) }); }
-    // sparks drifting up
-    const n = 260, pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const a = rand(TAU), d = Math.sqrt(Math.random()) * 24; pos[i * 3] = Math.sin(a) * d; pos[i * 3 + 1] = rand(12); pos[i * 3 + 2] = Math.cos(a) * d; }
-    const pg = new T.BufferGeometry(); pg.setAttribute('position', new T.BufferAttribute(pos, 3)); const pts = new T.Points(pg, new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { uT: U.t, uA: U.a, uB: U.foe, uK: U.calm }, vertexShader: 'uniform float uT;varying float vK;void main(){vec3 p=position;p.y=mod(p.y+uT*(.25+fract(p.x*7.)*.4),12.);p.x+=sin(uT*.5+p.z)*.4;vK=fract(position.z*5.);vec4 v=modelViewMatrix*vec4(p,1.);gl_PointSize=(1.+vK*2.)*26./-v.z;gl_Position=projectionMatrix*v;}', fragmentShader: 'uniform float uK;uniform vec3 uA,uB;varying float vK;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(mix(uA,uB,vK)*1.6,smoothstep(.5,.0,d)*.55*(1.-uK*.75));}' })); pts.position.set(C.x, 0, C.z); pts.frustumCulled = false; scene.add(far(pts));
+    this.wide = (w, pairs) => { ends.forEach((m) => (m.scale.x = w + L)); sides.forEach(([m, q]) => (m.position.x = C.x + (q * w) / 2)); split.forEach((m) => m.scale.x = pairs ? 1 : 0.0001); this.floorU.uCourt.value.x = w / 2; RL.barriers?.wide(w); }; this.wide(C.w);
+    RL.stadium.build(scene, C, U.t);
     this.court('#00e5ff', '#1f6bff');
     this.matchSet=scene.children.slice(startScenery);
     this.studio=buildArena();scene.add(this.studio.mesh,this.studio.stage);
@@ -215,7 +199,7 @@ RL.world = {
     RL.renderer.domElement.addEventListener('webglcontextrestored', () => { this.relight(); RL.kept = null; });
     this.glowBall = new T.PointLight('#fff', 0, 3.2, 1.6); scene.add(this.glowBall); // the ball lights whoever it passes, a little
   },
-  court(me, foe) { this.cm[0].color.set(me).multiplyScalar(1.7); this.cm[1].color.set(foe).multiplyScalar(1.7); U.foe.value.set(foe); this.cols = [me, foe]; },
+  court(me, foe) { this.cm[0].color.set(me).multiplyScalar(1.7); this.cm[1].color.set(foe).multiplyScalar(1.7); U.foe.value.set(foe); this.cols = [me, foe]; RL.barriers?.tint(me, foe); },
   // Everything around you takes on the colours of the one you picked, including the buttons.
   tint(k) { const o = k.o; U.a.value.set(o.glow); U.b.value.set(o.glow2); this.court(o.glow, o.glow2); const s = document.documentElement.style; s.setProperty('--acc', o.glow); s.setProperty('--acc2', o.glow2); },
   ripple(x, z, c, amp = 1) { const i = (this.ri = (this.ri + 1) % 6); this.rip[i].set(x, z, U.t.value, amp); this.ripC[i].set(c); },
@@ -227,7 +211,7 @@ RL.world = {
   board(left, right, [a, b], line, ca, cb) {
     const id = [left, right, a, b, line, ca, cb].join('|'); let P = this.panel;
     if (!P) {
-      const c = document.createElement('canvas'); c.width = 1024; c.height = 384; const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; const g = new T.Group(), C = RL.COURT; g.position.set(C.x, 2.05, C.z - 11.5); g.scale.setScalar(0.62); this.scene.add(g);
+      const c = document.createElement('canvas'); c.width = 1024; c.height = 384; const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; const g = new T.Group(), C = RL.COURT; g.position.set(C.x, 3.35, C.z - 14.4); g.scale.setScalar(0.86); this.scene.add(g);
       const back = new T.Mesh(new T.PlaneGeometry(8.4, 3.3), new T.MeshBasicMaterial({ color: lin('#05060f') })), face = new T.Mesh(new T.PlaneGeometry(8, 3), new T.MeshBasicMaterial({ map: t, toneMapped: false, transparent: true })); face.position.z = 0.02; face.material.color.setScalar(1.05); g.add(back, face);
       const edge = [[0, 1.65, 8.4, 0.05], [0, -1.65, 8.4, 0.05], [-4.2, 0, 0.05, 3.35], [4.2, 0, 0.05, 3.35]].map(([x, y, w, h]) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ toneMapped: false })); m.position.set(x, y, 0.03); g.add(m); return m; }); P = this.panel = { c, t, g, edge, id: '' };
     }
@@ -246,7 +230,7 @@ RL.world = {
       studio.u.centre.value=RL.current?.arenaCentre??.5;
       if(!RL.reduced)studio.u.clock.value+=dt;
     }
-    U.t.value += dt; if (this.panel) this.panel.g.visible = U.calm.value > 0.02 && RL.mode === 'game'; Paint.U.t.value = U.t.value; this.glowBall.position.copy(U.ball.value); this.glowBall.color.copy(U.ballC.value); this.glowBall.intensity = 0.35; const t = U.t.value, k = (U.calm.value = damp(U.calm.value, RL.mode === 'title' ? 0 : 1, 6, dt)), low = 1 - k * 0.72; quiet.forEach(({ m, c }) => m.color.copy(c).multiplyScalar(low)); this.strips.forEach(({ s, c, o }) => s.material.color.copy(c).multiplyScalar((0.7 + 1.5 * Math.pow(0.5 + 0.5 * Math.sin(t * 1.8 - o * 0.9), 4)) * low)); this.rocks.forEach(({ m, y, o }) => { m.position.y = y + Math.sin(t * 0.35 + o) * 0.6; m.rotation.y += dt * 0.08; });
+    U.t.value += dt; if (this.panel) this.panel.g.visible = U.calm.value > 0.02 && RL.mode === 'game'; Paint.U.t.value = U.t.value; this.glowBall.position.copy(U.ball.value); this.glowBall.color.copy(U.ballC.value); this.glowBall.intensity = 0.35; const t = U.t.value, k = (U.calm.value = damp(U.calm.value, RL.mode === 'title' ? 0 : 1, 6, dt)), low = 1 - k * 0.72; quiet.forEach(({ m, c }) => m.color.copy(c).multiplyScalar(low)); if (!home) RL.stadium.update(dt, t, this.cols, k);
   },
 };
 
@@ -269,7 +253,10 @@ RL.post = {
       vec3 detail=m-.25*(l+r+top+bot);
       vec3 gain=${RL.phone ? '.5/(1.+3.*(hi-lo))' : '.24/(1.+4.*(hi-lo))'}; // phones draw fewer dots, so they get more sharpening
       m=clamp(m+gain*detail,min(m,lo),max(m,hi));
-      m+=texture2D(a,v).rgb*(.4-.1*k)+texture2D(b,v).rgb*(.32-.16*k)+texture2D(c,v).rgb*(.26-.18*k);m+=f*(.25+dot(d,d));m*=1.-dot(d,d)*.75;m*=.92;m=clamp((m*(2.51*m+.03))/(m*(2.43*m+.59)+.14),0.,1.);gl_FragColor=vec4(m,1.);
+      m+=texture2D(a,v).rgb*(.4-.1*k)+texture2D(b,v).rgb*(.32-.12*k)+texture2D(c,v).rgb*(.26-.13*k);m+=f*(.25+dot(d,d));m*=1.-dot(d,d)*.75;m*=.92;m=clamp((m*(2.51*m+.03))/(m*(2.43*m+.59)+.14),0.,1.);
+      // richer colour during a match: dull colours gain the most, warm ones (skin) only a little
+      float mx=max(m.r,max(m.g,m.b)),mn=min(m.r,min(m.g,m.b)),warm=smoothstep(.0,.12,m.r-m.b)*smoothstep(-.02,.05,m.g-m.b);m=clamp(mix(vec3(dot(m,vec3(.2126,.7152,.0722))),m,1.+k*(.42-.24*(mx-mn))*(1.-.7*warm)),0.,1.);
+      gl_FragColor=vec4(m,1.);
       #include <colorspace_fragment>
       gl_FragColor.rgb+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/${RL.phone ? '400.' : '200.'}; // a touch of grain, so soft light never steps into rings
       }`);

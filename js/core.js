@@ -1,6 +1,8 @@
 // Core: maths, springs, input, sound, camera, particles, ball physics.
 // Everything hangs off the global RL object so the files load as plain scripts.
 const RL = (window.RL = { games: {} });
+// iPhones and other touch-only devices get their own lighter graphics: about 720p, small shadows, no floor reflections. They close pages that use too much memory.
+RL.phone = matchMedia('(hover: none) and (pointer: coarse)').matches;
 
 // ---------- maths ----------
 const TAU = Math.PI * 2;
@@ -122,7 +124,7 @@ RL.audio = {
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       this.noiseBuf = n;
     }
-    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    if (this.ctx.state !== 'running' && this.ctx.state !== 'closed') /* iPhones also say 'interrupted', after a call */ this.ctx.resume().catch(() => {});
   },
   setMuted(m) { this.muted = m; if (this.out) this.out.gain.value = m ? 0 : 0.5; },
   silent(vol) { return !this.ctx || this.muted || !(vol > 0.002); }, // ramps to zero are an error, so skip inaudible sounds
@@ -243,6 +245,7 @@ RL.fx = {
     for (let i = 0; i < n; i++) { const a = rand(TAU), s = rand(1, 4.5); this.add(x, y, z, Math.cos(a) * s, rand(3, 8), Math.sin(a) * s, rand(0.05, 0.09), rand(0.9, 1.7), pick(['#ffc52e', '#fff', '#e8443a', '#2f7fd8', '#7fd06a']), 9, 1.5); }
   },
   update(dt) {
+    if (RL.phone) { const on = this.list.some((p) => p.life > 0); if (!on && !this.mesh.visible) return; this.mesh.visible = on; } // nothing in the air, nothing to draw
     this.list.forEach((p, i) => {
       let s = 0;
       if (p.life > 0) {
@@ -313,5 +316,5 @@ class Ball {
     const show = this.live && speed * this.pace > 4;
     this.trail.forEach((t, i) => { t.m.visible = show; t.m.position.copy(t.p); t.m.scale.setScalar((1 - i / 13) * (this.fire ? 2.1 : 1)); }); if (this.fire !== this.lit) { this.lit = this.fire; this.blaze?.(this.fire); }
   }
-  dispose() { [this.group, this.shadow, ...this.trail.map((t) => t.m)].forEach((o) => this.scene.remove(o)); }
+  dispose() { [this.group, this.shadow, ...this.trail.map((t) => t.m)].forEach((o) => { this.scene.remove(o); o.traverse((q) => q.geometry?.dispose()); }); }
 }

@@ -9,6 +9,7 @@ const store = { data: {}, load() { try { this.data = JSON.parse(localStorage.get
 // The timing meter's scale in seconds: how early it starts and how long it is. The size of the green is set in levels.js.
 const TAIL = 26, METER = { from: 0.75, span: 0.97, line: 2 }; // line: how thick the white line is
 // What each button is called on a keyboard and on an Xbox controller.
+const ICON = { music: document.querySelector('#music svg').outerHTML, effects: document.querySelector('#effects svg').outerHTML };
 const GLYPH = { keys: { move: 'WASD', a: 'Space', b: 'Shift', c: 'Enter', step: 'Backspace' }, pad: { move: 'Left stick', a: 'A', b: 'X', c: 'Y', step: 'View' } };
 const glyph = (k, text = '') => { const pad = Input.device === 'pad', g = pad && k === 'b' && text === 'Sprint' ? 'RT' : GLYPH[pad ? 'pad' : 'keys'][k]; return { g, cls: pad && /^[AXY]$/.test(g) ? `x${g}` : '' }; };
 const kbd = (k, text) => { const { g, cls } = glyph(k, text); return `<kbd class="${cls}">${g}</kbd>`; };
@@ -46,7 +47,7 @@ class Hub extends Game {
   }
   look(v, reset = false) { if (reset || v !== this.view) this.zoomStep = 0; const was = this.view; this.view = v; if (v === 'back') this.angle = Math.PI - 0.5; else if (was === 'back') this.angle = 0; }
   party() { const k = this.me; k.end(); if (this.view !== 'full') this.look('full'); k.celebrate(); }
-  restyle(quick) { const o = this.me, k = this.star(0); ['yaw', 'phase', 'idle', 'headYaw'].forEach((p) => (k[p] = o[p])); k.pos.copy(o.pos); k.prev.copy(o.pos); if (!quick) k.land.v = 1.1; k.actions = o.actions; k.blink = 1.5; this.me = k; this.drop(o); }
+  restyle(quick) { const o = this.me, k = this.star(0); ['yaw', 'phase', 'idle', 'headYaw'].forEach((p) => (k[p] = o[p])); k.pos.copy(o.pos); k.prev.copy(o.pos); if (!quick) k.land.v = 1.1; k.actions = o.actions; k.blink = 1.5; this.me = k; this.drop(o); RL.busyAt = performance.now(); RL.tidy(); }
   drop(k) { k.dispose(); this.kids = this.kids.filter((q) => q !== k); }
   update(dt) {
     const cam = RL.cam.goalPos;
@@ -73,14 +74,14 @@ class Hub extends Game {
 // ---------- interface ----------
 RL.ui = {
   init() {
-    this.els = {}; ['hud', 'score', 'status', 'clock', 'call', 'tip', 'floats', 'card', 'title', 'btnA', 'btnB', 'btnC', 'stam', 'wipe', 'mute', 'pause', 'full', 'step'].forEach((i) => (this.els[i] = $(i)));
-    this.els.mute.onclick = () => { const m = !RL.audio.muted; RL.audio.wake(); this.muted(m); store.data.muted = m; store.save(); this.els.mute.blur(); };
-    this.muted = (m) => { RL.audio.setMuted(m); this.els.mute.setAttribute('aria-pressed', m); this.els.mute.setAttribute('aria-label', m ? 'Turn sound on' : 'Turn sound off'); this.els.mute.classList.toggle('off', m); }; if (store.data.muted) this.muted(true);
+    this.els = {}; ['hud', 'score', 'status', 'clock', 'call', 'tip', 'floats', 'card', 'title', 'btnA', 'btnB', 'btnC', 'stam', 'wipe', 'pause', 'full', 'step'].forEach((i) => (this.els[i] = $(i)));
+    // Music and sound effects each have their own switch, by the score and in the pause menu. All of them stay in step.
+    document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-snd]'); if (!b) return; if (b.dataset.snd === 'music') store.data.rallyMusic = store.data.rallyMusic === false; else store.data.effects = store.data.effects === false; store.save(); this.sounds(); RL.audio.wake(); RL.audio.blip(); if (b.closest('#tools')) b.blur(); }); this.sounds();
     this.els.pause.onclick = () => RL.pause(); this.els.full.onclick = () => { this.fullscreen(); this.els.full.blur(); };
     this.els.step.onclick = () => { this.els.step.blur(); if (RL.playing) RL.current.askLeave?.(); };
     if (!document.fullscreenEnabled && !document.webkitFullscreenEnabled) this.els.full.hidden = true;
     document.addEventListener('fullscreenchange', () => { const on = !!document.fullscreenElement; this.els.full.classList.toggle('off', on); this.els.full.setAttribute('aria-label', on ? 'Leave full screen' : 'Full screen'); });
-    if (matchMedia('(hover: none) and (pointer: coarse)').matches) Input.device = 'touch'; // phones and tablets start with the touch buttons
+    if (RL.phone) Input.device = 'touch'; // phones and tablets start with the touch buttons
     this.drawHome(); this.drawPicks(); this.touch(); this.prompts();
   },
   fullscreen() { const d = document, e = d.documentElement; try { const r = d.fullscreenElement ? d.exitFullscreen() : (e.requestFullscreen || e.webkitRequestFullscreen).call(e, { navigationUI: 'hide' }); r?.catch?.(() => this.tip('Full screen is blocked here')); } catch { this.tip('Full screen is blocked here'); } },
@@ -97,6 +98,9 @@ RL.ui = {
     [...row.children].forEach((b, i) => (b.onclick = () => { L.at = i; store.data.level = i; store.save(); this.audioTap(); paint(); then?.(); })); paint();
   },
   stepLevel(d) { if ($('levels')) document.querySelector(`#levels [data-l="${clamp(RL.levels.at + d, 0, 6)}"]`).click(); },
+  sounds() {
+    const D = store.data; RL.audio.setMuted(D.effects === false); document.querySelectorAll('[data-snd]').forEach((b) => { const on = D[b.dataset.snd === 'music' ? 'rallyMusic' : 'effects'] !== false; b.setAttribute('aria-pressed', on); b.classList.toggle('off', !on); b.querySelector('b').textContent = on ? 'On' : 'Off'; });
+  },
   audioTap() { RL.audio.wake(); RL.audio.blip(); },
   // The kid picker: arrows, a row of faces and your name. Everything saves as you go.
   drawHome() {
@@ -140,7 +144,7 @@ RL.ui = {
   },
   // The timing meter in handball, up beside your head. It keeps the same spot next to you as you move and never swaps sides.
   // The colours are painted half a line wider than the timing in levels.js, so a shot counts only when the whole white line is inside. Any part of it over the edge is a miss.
-  // Green is a good Hit or Skim. The gold block inside it, with green showing all round, is the only part that makes a Slog.
+  // Green is a good Hit. The gold block inside it, with green showing all round, is the only part that makes a Slog.
   // m: { e: seconds early (minus) or late (plus), win: the green and gold as [early, late] seconds, idle, at: where the player is, home: the middle of their square, col, slog, tone: 'crisp' | 'full' once you've swung }.
   meters: [],
   meter(m, n = 0) {
@@ -175,8 +179,8 @@ RL.ui = {
   show(html, actions) { const c = this.els.card; c.innerHTML = `<div class="sheet">${html}<div class="row">${actions.map((a, i) => `<button class="${i ? '' : 'main'}">${a[0]}</button>`).join('')}</div></div>`; c.hidden = false; const b = c.querySelectorAll('.row button'); actions.forEach((a, i) => (b[i].onclick = () => { RL.audio.wake(); RL.audio.blip(); a[1](); })); b[0].focus({ preventScroll: true }); if (!RL.reduced) c.firstChild.animate([{ transform: 'translateY(40px) scale(.94)', opacity: 0 }, { transform: 'translateY(-5px) scale(1.01)', opacity: 1, offset: 0.65 }, { transform: 'none' }], { duration: 340, easing: 'ease-out' }); },
   // Two players: each person presses hit on whatever they're holding, and that becomes theirs.
   held(dev) {
-    const k = (t, c = '') => `<kbd class="${c}">${t}</kbd>`; if (dev === 'left') return `<b>Left of the keyboard</b><p>${k('WASD')} move, ${k('Space')} hit, ${k('Left Shift')} skim, ${k('G')} slog</p>`; if (dev === 'right') return `<b>Right of the keyboard</b><p>${k('Arrows')} move, ${k('/')} hit, ${k('.')} skim, ${k(',')} slog</p>`;
-    if (dev) return `<b>Controller</b><p>${k('Left stick')} move, ${k('A', 'xA')} hit, ${k('X', 'xX')} skim, ${k('Y', 'xY')} slog</p>`; return '<b>Press hit to join</b><p>A on a controller, Space for the left of the keyboard, or / for the right.</p>';
+    const k = (t, c = '') => `<kbd class="${c}">${t}</kbd>`; if (dev === 'left') return `<b>Left of the keyboard</b><p>${k('WASD')} move, ${k('Space')} hit, ${k('G')} slog</p>`; if (dev === 'right') return `<b>Right of the keyboard</b><p>${k('Arrows')} move, ${k('/')} hit, ${k(',')} slog</p>`;
+    if (dev) return `<b>Controller</b><p>${k('Left stick')} move, ${k('A', 'xA')} hit, ${k('Y', 'xY')} slog</p>`; return '<b>Press hit to join</b><p>A on a controller, Space for the left of the keyboard, or / for the right.</p>';
   },
   join() {
     const S = RL.seats, g = RL.current; S.forEach((s) => { if (/^pad/.test(s.dev) && !Input.pads.some((p) => `pad${p.index}` === s.dev)) s.dev = ''; });
@@ -194,7 +198,7 @@ RL.ui = {
   touch() {
     const zone = $('stick'), nub = $('nub'); let id = null, ox = 0, oy = 0; const R = 52;
     const mark = () => { Input.use('touch'); };
-    addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') mark(); else Input.use('keys'); RL.audio.wake(); }, true);
+    addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') mark(); else Input.use('keys'); RL.audio.wake(); }, true); addEventListener('pointerup', () => RL.audio.wake(), true); // iPhones only let sound start when a finger lifts
     zone.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; id = e.pointerId; ox = e.clientX; oy = e.clientY; zone.setPointerCapture(id); nub.style.opacity = 1; nub.style.left = `${ox}px`; nub.style.top = `${oy}px`; nub.firstElementChild.style.transform = 'none'; e.preventDefault(); });
     zone.addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; let dx = e.clientX - ox, dy = e.clientY - oy; const d = Math.hypot(dx, dy); if (d > R) { ox += dx * (1 - R / d); oy += dy * (1 - R / d); dx *= R / d; dy *= R / d; nub.style.left = `${ox}px`; nub.style.top = `${oy}px`; } nub.firstElementChild.style.transform = `translate(${dx}px,${dy}px)`; const m = Math.min(1, d / R); Input.stick = m < 0.16 ? { x: 0, y: 0 } : { x: dx / R, y: -dy / R }; });
     const up = (e) => { if (e.pointerId !== id) return; id = null; Input.stick = { x: 0, y: 0 }; nub.style.opacity = 0; }; zone.addEventListener('pointerup', up); zone.addEventListener('pointercancel', up);
@@ -205,17 +209,27 @@ RL.ui = {
 // ---------- flow ----------
 Object.assign(RL, {
   mode: 'title', playing: false, paused: false, timeScale: 1, slowS: 1, slowT: 0, stopT: 0,
+  // Clothes, prints and hair that nobody on screen has on any more are cleared off the graphics card, or changing outfits slowly fills it up.
+  tidy() {
+    const M = this.renderer.info.memory, K = this.kept; if (K && M.textures < K.t + (this.phone ? 16 : 48) && M.geometries < K.g + (this.phone ? 30 : 250)) return; const used = new Set(), see = (v) => v?.isTexture && used.add(v);
+    for (const s of [this.scene, this.editor?.sc]) s?.traverse((o) => { if (o.geometry) used.add(o.geometry); for (const m of [].concat(o.material || [])) { Object.values(m).forEach(see); for (const u of [m.uniforms, m.userData.u]) if (u) Object.values(u).forEach((q) => see(q?.value)); } });
+    const gone = new Set(); for (const [k, t] of Outfit.maps) if (!used.has(t)) { gone.add(t); Outfit.maps.delete(k); t.dispose(); t.image.width = t.image.height = 0; }
+    for (const k in Paint.mats) if (gone.has(Paint.mats[k].map)) delete Paint.mats[k]; const bits = (q) => [q.geo, q.fur, q.hang, q.tash, q.tail?.geo, ...(q.plaits || []).map((p) => p.geo)].filter((g) => g?.isBufferGeometry);
+    for (const B of [Hair.built, Beard.built]) for (const k in B) if (!bits(B[k]).some((g) => used.has(g))) { bits(B[k]).forEach((g) => g.dispose()); delete B[k]; } // hairstyles and beards are the heaviest shapes of all
+    for (const k in Shape.geos) { const g = Shape.geos[k]; if (g?.isBufferGeometry && !used.has(g)) { g.dispose(); if (this.phone) delete Shape.geos[k]; } }
+    this.kept = { t: M.textures, g: M.geometries };
+  },
   slow(s, t) { if (!RL.reduced) { this.slowS = s; this.slowT = t; } }, hitstop(t) { if (!RL.reduced) this.stopT = Math.max(this.stopT, t); },
-  load(make) { Kid.deck = []; this.ui.button3(''); this.ui.button('c', ''); this.ui.recharge(false); this.current?.dispose(); for (let i = 0; i < 4; i++) this.ui.meter(null, i); this.ui.els.stam.hidden = true; this.slowT = 0; this.stopT = 0; this.timeScale = 1; this.acc = 0; Input.clear(); this.current = make(); this.current.render(1, 0.016); this.cam.snap(); this.ui.hud(this.current); },
+  load(make) { Kid.deck = []; this.ui.button3(''); this.ui.button('c', ''); this.ui.recharge(false); this.current?.dispose(); for (let i = 0; i < 4; i++) this.ui.meter(null, i); this.ui.els.stam.hidden = true; this.slowT = 0; this.stopT = 0; this.timeScale = 1; this.acc = 0; Input.clear(); this.current = make(); this.tidy(); this.current.render(1, 0.016); this.cam.snap(); this.ui.hud(this.current); },
   toTitle() { this.ui.wipe(() => { this.ui.hide(); if (RL.net) RL.net.onchange = null; this.mode = 'title'; this.playing = false; this.paused = false; document.body.dataset.view = 'title'; this.load(() => new Hub()); RL.duo?.leave(); this.ui.drawPicks(); RL.net?.say(); }); },
   free(id) { this.audio.wake(); this.audio.blip(); this.ui.wipe(() => this.enter(id)); },
-  enter(id) { this.id = id; const G = this.games[id], i = G.info; this.mode = 'game'; document.body.dataset.view = 'play'; this.playing = false; this.paused = false; this.load(() => new G()); this.ui.button('a', i.a); this.ui.button('b', i.b); this.ui.button('c', i.c || ''); this.ui.how = () => (Input.touch ? 'Drag on the left to move. Buttons are on the right.' : `${kbd('move')} ${Input.device === 'pad' ? '' : 'or arrows '}to move, ${kbd('a')} ${i.a.toLowerCase()}, ${kbd('b', i.b)} ${i.b.toLowerCase()}, ${i.c ? `${kbd('c')} ${i.c.toLowerCase()}, ` : ''}${kbd('step')} ${(i.off || 'Step off').toLowerCase()}`);
+  enter(id) { this.id = id; const G = this.games[id], i = G.info; this.mode = 'game'; document.body.dataset.view = 'play'; this.playing = false; this.paused = false; this.load(() => new G()); this.ui.button('a', i.a); this.ui.button('b', i.b); this.ui.button('c', i.c || ''); this.ui.how = () => (Input.touch ? 'Drag on the left to move. Buttons are on the right.' : `${kbd('move')} ${Input.device === 'pad' ? '' : 'or arrows '}to move, ${kbd('a')} ${i.a.toLowerCase()}, ${i.b ? `${kbd('b', i.b)} ${i.b.toLowerCase()}, ` : ''}${i.c ? `${kbd('c')} ${i.c.toLowerCase()}, ` : ''}${kbd('step')} ${(i.off || 'Step off').toLowerCase()}`);
     RL.net?.say(); if (i.net || i.cup) return this.start(); if (i.join) return i.join(); if (i.two) return this.ui.join();
     const fresh = !RL.stats?.all.won && !RL.stats?.all.lost; // the rules are open until you've finished a match
     this.ui.show(`<h2>${i.title || i.name}</h2><p class="aka">${i.aka}</p>${this.ui.levels()}<button id="howto" aria-expanded="${fresh}" aria-controls="howbox">How to play</button><div id="howbox"${fresh ? '' : ' hidden'}><ol>${i.how.map((h) => `<li>${h}</li>`).join('')}</ol><p>${i.rule}</p><p class="keys" id="keys">${this.ui.how()}</p></div>`, [['Play', () => this.start()], ['Back', () => this.toTitle()]]);
     this.ui.drawLevels(id); $('howto').onclick = () => { const on = $('howbox').hidden; $('howbox').hidden = !on; $('howto').setAttribute('aria-expanded', on); this.ui.audioTap(); }; },
   start() { if (!RL.ORDER) this.audio.bell(1.7); this.ui.hide(); Input.clear(); this.playing = true; this.ui.button3(this.games[this.id].info.off || 'Step off'); const g = this.current; (g.duo ? g.sq : g.two ? [g.me, g.foe] : [g.me]).forEach((k) => this.ui.float(k.name, k.view, 'gold')); },
-  pause() { if (!this.playing) return; this.playing = false; this.paused = true; const a = [['Keep playing', () => { this.ui.hide(); this.paused = false; this.playing = true; Input.clear(); this.current.onPause?.(); }]]; const cup = this.current.cup; if (this.mode === 'game' && !this.current.net && !cup) a.push(['Start again', () => this.ui.wipe(() => { this.ui.hide(); this.enter(this.id); })]); a.push(cup ? ['Forfeit the match', () => this.current.forfeit()] : [this.current.net ? 'Leave the match' : ELSE, () => this.toTitle()]); this.ui.show(`<h2>Paused</h2>${cup ? '<p>If you forfeit, you’re out of the tournament.</p>' : ''}`, a); this.current.onPause?.(); },
+  pause() { if (!this.playing) return; this.playing = false; this.paused = true; const a = [['Keep playing', () => { this.ui.hide(); this.paused = false; this.playing = true; Input.clear(); this.current.onPause?.(); }]]; const cup = this.current.cup; if (this.mode === 'game' && !this.current.net && !cup) a.push(['Start again', () => this.ui.wipe(() => { this.ui.hide(); this.enter(this.id); })]); a.push(cup ? ['Forfeit the match', () => this.current.forfeit()] : [this.current.net ? 'Leave the match' : ELSE, () => this.toTitle()]); this.ui.show(`<h2>Paused</h2>${cup ? '<p>If you forfeit, you’re out of the tournament.</p>' : ''}<div class="snd"><button data-snd="music">${ICON.music}<span>Music</span><b></b></button><button data-snd="effects">${ICON.effects}<span>Sound effects</span><b></b></button></div>`, a); this.ui.sounds(); this.current.onPause?.(); },
   finish(r) {
     this.playing = false; this.ui.button3(''); const two = this.current.two; if (!two) store.data[starKey(this.id)] = Math.max(store.data[starKey(this.id)] || 0, r.stars); store.save(); const jingle = () => (r.stars ? this.audio.big() : this.audio.sad()); if (two) this.audio.big(); else if (RL.ORDER) jingle(); else { this.audio.bell(2.3); setTimeout(jingle, 2500); }
     const head = [this.current.steppedOff ? 'Fair enough' : 'Rough one', 'Not bad', 'Good on ya', 'Legend'][r.stars], html = two ? `<h2 id="won"></h2><p class="big">${r.notes.join(' ')}</p><p id="netline" aria-live="polite"></p>` : `<h2>${head}</h2><p class="lvl">${RL.levels.name}</p>${stars(r.stars)}<p class="big">${r.score} ${r.score === 1 ? r.unit.replace(/s$/, '') : r.unit}</p><p>${r.notes.join(' ')}</p>`;
@@ -234,8 +248,9 @@ Object.assign(RL, {
   },
   size() { this.w = innerWidth; this.h = innerHeight; this.renderer.setSize(this.w, this.h, false); this.camera.aspect = this.w / this.h; this.camera.fov = 0; },
   boot() {
-    store.load(); const y = store.data.you; if (y && typeof y.name === 'string') Kid.you = { name: y.name.slice(0, 12), look: y.look, ...(typeof MAIN !== 'undefined' ? { main: { ...RL.EDIT.clean(y.main?.kind ? y.main : { glow: y.main?.glow }), name: 'You' } } : {}) }; if (RL.ORDER && !(store.data.v >= 2)) { const m = Kid.you.main; if (m?.cut === 'messy') m.cut = 'buzz'; if (m?.mouth === 'smile') m.mouth = 'calm'; store.data.v = 2; if (m) { store.data.you = { ...Kid.you }; store.save(); } } if (store.data.level >= 0 && store.data.level <= 6) RL.levels.at = store.data.level | 0; for (const id of ORDER) if (store.data[id] >= 0) { store.data[`${id}@3`] ??= store.data[id]; delete store.data[id]; } if (RL.ORDER) [['easy', 1], ['medium', 3], ['hard', 5]].forEach(([o, l]) => { if (store.data[o] >= 0) { store.data[`duel@${l}`] ??= store.data[o]; delete store.data[o]; } }); const cv = $('view'); this.renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' }); this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap; // Modest supersampling on standard desktop displays, within a pixel budget.
-    const nativeScale = Math.min(devicePixelRatio || 1, 2);
+    store.load(); const y = store.data.you; if (y && typeof y.name === 'string') Kid.you = { name: y.name.slice(0, 12), look: y.look, ...(typeof MAIN !== 'undefined' ? { main: { ...RL.EDIT.clean(y.main?.kind ? y.main : { glow: y.main?.glow }), name: 'You' } } : {}) }; if (RL.ORDER && !(store.data.v >= 2)) { const m = Kid.you.main; if (m?.cut === 'messy') m.cut = 'buzz'; if (m?.mouth === 'smile') m.mouth = 'calm'; store.data.v = 2; if (m) { store.data.you = { ...Kid.you }; store.save(); } } if (store.data.level >= 0 && store.data.level <= 6) RL.levels.at = store.data.level | 0; for (const id of ORDER) if (store.data[id] >= 0) { store.data[`${id}@3`] ??= store.data[id]; delete store.data[id]; } if (RL.ORDER) [['easy', 1], ['medium', 3], ['hard', 5]].forEach(([o, l]) => { if (store.data[o] >= 0) { store.data[`duel@${l}`] ??= store.data[o]; delete store.data[o]; } }); const cv = $('view'); this.renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: !this.phone, // RL.post smooths the picture anyway
+      powerPreference: 'high-performance' }); this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap; // Modest supersampling on standard desktop displays, within a pixel budget.
+    const nativeScale = Math.min(devicePixelRatio || 1, 2, this.phone ? Math.sqrt((1280 * 720) / Math.max(1, innerWidth * innerHeight)) : 2);
     const extraScale = matchMedia('(pointer: fine)').matches && this.renderer.capabilities.isWebGL2
       ? Math.min(1.35, Math.sqrt(3000000 / Math.max(1, innerWidth * innerHeight))) : 1;
     this.quality = Math.max(nativeScale, extraScale); this.renderer.setPixelRatio(this.quality);
@@ -244,7 +259,8 @@ Object.assign(RL, {
     let last = performance.now(), slow = 0, n = 0; const loop = (now) => {
       const raw = (now - last) / 1000; last = now; requestAnimationFrame(loop); this.tick(clamp(raw, 0, 0.06));
       // If this machine can't keep up, trade sharpness for smoothness.
-      if (raw < 0.25) { slow += raw; if (++n === 90) { if (slow / n > 1 / 48 && !document.hidden) { if (this.quality > 0.8) { this.quality = this.quality > 1 ? Math.max(1, this.quality * 0.75) : 0.75; this.renderer.setPixelRatio(this.quality); this.size(); } else if (this.world.sun.shadow.mapSize.x > 1024) { this.world.sun.shadow.mapSize.set(1024, 1024); this.world.sun.shadow.map?.dispose(); this.world.sun.shadow.map = null; }  else RL.lite = true; } slow = n = 0; } }
+      if (now - (this.busyAt ?? -1e9) < 1500) slow = n = 0; // drawing clothes is slow for a moment, that's no reason to turn the graphics down
+      else if (raw < 0.25) { slow += raw; if (++n === 90) { if (slow / n > 1 / (this.phone ? 55 : 48) && !document.hidden) { if (this.quality > (this.phone ? 1.05 : 0.8)) { this.quality = this.quality > 1 ? Math.max(1, this.quality * 0.75) : 0.75; this.renderer.setPixelRatio(this.quality); this.size(); } else if (this.world.sun.shadow.mapSize.x > 1024) { this.world.sun.shadow.mapSize.set(1024, 1024); this.world.sun.shadow.map?.dispose(); this.world.sun.shadow.map = null; }  else RL.lite = true; } slow = n = 0; } }
     }; requestAnimationFrame(loop); document.addEventListener('visibilitychange', () => { if (document.hidden && RL.playing) RL.pause(); });
   },
 });

@@ -115,7 +115,7 @@ Kid.prototype.render = function (alpha, dt) {
   const cold = game || R.smile < 0.4, t = sad ? { smile: -0.4, open: 0, skew: 0, lift: -0.9, tilt: 0.3, u: L.u * 0.6, l: L.l * 0.8 } : hit ? { smile: -0.1, open: 0, skew: 0.1, lift: -1.3, tilt: 0.46, u: L.u * 0.58, l: L.l * 0.55 } : ready ? { smile: -0.12, open: 0, skew: 0, lift: -1.2, tilt: 0.42, u: L.u * 0.66, l: L.l * 0.65 } : pro ? { smile: -0.1, open: 0, skew: R.skew * 0.5, lift: -1.1, tilt: 0.4, u: L.u * 0.62, l: L.l * 0.7 } : cold ? { smile: Math.min(R.smile, -0.08), open: 0, skew: R.skew * 0.7, lift: -1, tilt: 0.36, u: L.u * 0.7, l: L.l * 0.75 } : { ...R, open: 0, lift: 0, tilt: 0, u: L.u, l: L.l * (1 - 0.25 * Math.max(0, R.smile - 0.6)) };
   // Mouths stay shut. Away from the ball they open for a moment now and then, as if saying something to somebody.
   if (this.gab > 0) { this.gab -= dt; if (!hit && !ready && !sad) t.open = Math.max(game ? 0 : R.open, 0.22 + 0.1 * Math.sin(this.idle * 13)); } else if ((this.gabT -= dt) < 0) { this.gab = rand(0.5, 1.1); this.gabT = rand(5, 11); }
-  if (this.talk > 0) { this.talk -= dt; if (!hit) t.open = Math.max(t.open, 0.42); } if (this.mouthGoal > 0.9) t.open = Math.max(t.open, 0.6); for (const k in t) dn(k, t[k], k === 'open' ? 20 : 13);
+  if (this.mouthGoal > 0.9) t.open = Math.max(t.open, 0.6); for (const k in t) dn(k, t[k], k === 'open' ? 20 : 13);
   if (this.fu) { this.fu.uOpen.value = m.open; this.fu.uSmile.value = m.smile; this.fu.uSkew.value = m.skew; }
   if (this.jaw) this.jaw(m, dt);
   if (this.brows) this.brows.forEach(({ p, s }) => { p.position.y = p.home + m.lift * 0.011 + (s > 0 ? m.skew * 0.006 : 0); p.rotation.z = -s * -m.tilt * 1; });

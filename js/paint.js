@@ -92,5 +92,5 @@ const Paint = (() => {
     fHead: 'varying vec3 vF;varying float vK;', fColor: `{vec3 q=vF,i=floor(q);float best=0.;vec3 f=fract(q);for(int z=0;z<2;z++)for(int y=0;y<2;y++)for(int x=0;x<2;x++){vec3 o=vec3(x,y,z)-step(f,vec3(.5));vec3 c=i+o;float h=h3(c+.5);vec3 j=vec3(h,h3(c+7.3),h3(c+3.1))*.7+.15;float d=length((o+j-f)*vec3(1.));best=max(best,(1.-d*1.25)*(.45+.55*h));}
       if(best<vK*.62+.06)discard;}` + FC + 'diffuseColor.rgb*=.62+.5*vK;',
   }));
-  return { U, toon, plain, metal, skin, face, eye, hair, hairMat, cloth, under, fur, SHELLS, NOISE, keep };
+  return { U, toon, plain, metal, skin, face, eye, hair, hairMat, cloth, under, fur, SHELLS, NOISE, keep, mats };
 })();

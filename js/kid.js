@@ -164,10 +164,9 @@ class Kid {
   // ---- animation ----
   act(name, mirror = false) { const old = this.actions.find((a) => a.name === name); if (old && ACTIONS[name].hold) { old.ending = false; old.mirror = mirror; return; } if (old) this.actions.splice(this.actions.indexOf(old), 1); this.actions.push({ name, t: 0, w: old ? old.w : 0, mirror }); }
   end(name) { this.actions.forEach((a) => { if (a.name === name || !name) a.ending = true; }); }
-  celebrate() { this.act(this.o.party && ACTIONS[this.o.party] ? this.o.party : 'fist'); if (this.o.party === 'shush') RL.audio.shh?.(); else if (!/still|sleep|nod/.test(this.o.party)) this.say('win'); }
+  celebrate() { this.act(this.o.party && ACTIONS[this.o.party] ? this.o.party : 'fist'); }
   // The hand shapes asked for by whatever they are doing: right hand, then left.
   get grip() { return this.actions.findLast((a) => !a.ending && ACTIONS[a.name].grip) ? ACTIONS[this.actions.findLast((a) => !a.ending && ACTIONS[a.name].grip).name].grip : null; }
-  say(what) { RL.audio.voice?.(what, this); }
   has(name) { return this.actions.some((a) => a.name === name && !a.ending); }
   reach(x, y, z) { this.reachAt.set(x, y, z); this.reachOn = 1; }
   handWorld(i, out) { this.root.updateWorldMatrix(true, true); return this.torso.localToWorld(out.copy(this.arms[i].end).add(_v.set(0, 0, 0.06))); }
@@ -264,5 +263,5 @@ class Kid {
     if (this.plaits) this.plaits.forEach((m, i) => m?.rotation.set(0.05 + run * 0.7 + hatV, 0, (i ? 1 : -1) * 0.28 + c1 * 0.15 * moving));
     this.blink -= dt; if (this.blink < 0) this.blink = rand(1.5, 5); this.mouth = damp(this.mouth, this.mouthGoal, 14, dt);
   }
-  dispose() { this.scene.remove(this.root); this.limbs?.forEach(({ l }) => l.geo.dispose()); }
+  dispose() { this.scene.remove(this.root); this.limbs?.forEach(({ l }) => l.geo.dispose()); this.root.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); }
 }

@@ -18,7 +18,7 @@ class Game {
   }
   render(alpha, dt) { this.frame = dt; this.kids.forEach((k) => k.render(alpha, dt)); this.balls.forEach((b) => b.render(alpha, dt)); if (this.phase === 'leave') this.leaveCam(); else this.camera(dt); if (this.draw) this.draw(dt); }
   finish(stars) { if (this.over) return; this.over = true; RL.finish({ score: Math.round(this.score), stars, unit: this.unit || 'points', notes: this.notes }); }
-  dispose() { this.kids.forEach((k) => k.dispose()); this.balls.forEach((b) => b.dispose()); this.scene.remove(this.props); }
+  dispose() { this.kids.forEach((k) => k.dispose()); this.balls.forEach((b) => b.dispose()); this.scene.remove(this.props); this.props.traverse((o) => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) if (m.map?.isCanvasTexture) m.map.dispose(); }); }
 
   // ---- stepping off: finish what you are doing, give a nod and walk out past the others ----
   // Each game says when it is fair to leave (canLeave), what to say (stepOff) and how to score it (rate).

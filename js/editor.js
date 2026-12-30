@@ -21,19 +21,11 @@ RL.editor = {
   tabsNow(m) { return Object.entries(TABS).filter(([, t]) => !t.if || t.if(m)); },
   open(id) { this.tab = id; this.fill(); RL.current.look?.(this.view, true); },
   fill(keep) {
-    const m = Kid.look(), box = $('opts'), bar = $('tabs'), at = keep ? [box.scrollLeft, box.scrollTop] : [0, 0], T1 = this.tabsNow(m); if (!T1.some(([id]) => id === this.tab)) this.tab = 'who'; this.view = TABS[this.tab].view;
+    this.at = performance.now(); const m = Kid.look(), box = $('opts'), bar = $('tabs'), at = keep ? [box.scrollLeft, box.scrollTop] : [0, 0], T1 = this.tabsNow(m); if (!T1.some(([id]) => id === this.tab)) this.tab = 'who'; this.view = TABS[this.tab].view;
     const sig = T1.map(([id]) => id).join(); if (bar.dataset.sig !== sig) { bar.dataset.sig = sig; bar.innerHTML = T1.map(([id, t]) => `<button role="tab" data-t="${id}" aria-controls="opts">${t.icon}<span>${t.name}</span></button>`).join(''); bar.querySelectorAll('button').forEach((b) => (b.onclick = () => { RL.audio.wake(); RL.audio.blip(); this.open(b.dataset.t); })); }
     bar.querySelectorAll('button').forEach((b) => { const on = b.dataset.t === this.tab; b.setAttribute('aria-selected', on); if (on && !keep) b.scrollIntoView({ block: 'nearest', inline: 'center' }); });
     const G = (this.groups = TABS[this.tab].groups.filter((g) => !g.if || g.if(m))); this.jobs = []; box.innerHTML = G.map((g, i) => `<div class="grp${g.pic ? ' pics' : g.cols ? ' cols' : g.unit ? ' units' : ''}" role="group" aria-label="${g.label}"><span>${g.label}</span>${this.group(g, i, m)}</div>`).join(''); [box.scrollLeft, box.scrollTop] = at;
     box.querySelectorAll('.unit').forEach((b) => (b.onclick = () => { const k = b.dataset.u; store.data.units = { ...store.data.units, [k]: other(k) }; store.save(); RL.audio.wake(); RL.audio.blip(); this.fill(true); box.querySelector(`.unit[data-u=${k}]`)?.focus(); }));
-    if(this.tab==='style'){
-      const row=document.createElement('div');row.className='grp';
-      row.innerHTML='<span>Match music</span><button type="button">On</button><button type="button">Off</button>';
-      const buttons=[...row.querySelectorAll('button')];
-      const paint=()=>buttons.forEach((b,i)=>b.setAttribute('aria-pressed',(store.data.rallyMusic!==false)===(i===0)));
-      buttons.forEach((b,i)=>b.onclick=()=>{store.data.rallyMusic=i===0;store.save();paint();RL.audio.wake();RL.audio.blip()});
-      paint();const voice=box.querySelector('[aria-label="Voice"]'); if(voice){const audio=document.createElement("div");audio.className="audioChoices";audio.append(voice,row);box.prepend(audio)}else box.prepend(row);
-    }
     box.querySelectorAll('button[data-g]').forEach((b) => { const g = G[b.dataset.g], v = list(g, m)[b.dataset.o][0]; b.onclick = () => this.set(patch(g, v), g); if (g.pic) this.picture(b.firstElementChild, { ...m, ...(g.bare ? { hat: '' } : {}), ...(g.k ? {} : BASE), ...patch(g, v) }, g.pic); });
     box.querySelectorAll('input').forEach((q) => { const g = G[q.dataset.g]; if (q.type === 'color') { q.oninput = () => this.slow(patch(g, q.value), q); q.onchange = () => { clearTimeout(this.wait); this.set(patch(g, q.value), g); }; } else { q.oninput = () => { q.nextElementSibling.textContent = this.says(g, +q.value); this.slow(patch(g, +(+q.value).toFixed(4)), q); }; q.onchange = () => { clearTimeout(this.wait); this.set(patch(g, +(+q.value).toFixed(4)), g); }; } });
   },
@@ -44,21 +36,23 @@ RL.editor = {
   },
   says(g, v) { if (g.unit) return UNITS[g.k][unit(g.k)][2](v); const [a, b] = g.range; return g.k === 'num' ? v : `${Math.round(((v - a) / (b - a)) * 100)}%`; },
   // While a slider or colour wheel is moving, change the player a few times a second and leave the panel alone.
-  slow(change) { if (this.wait) return; this.wait = setTimeout(() => { this.wait = 0; Object.assign(Kid.look(), change); RL.current.restyle?.(true); }, 90); },
+  slow(change) { if (this.wait) return; this.wait = setTimeout(() => { this.wait = 0; Object.assign(Kid.look(), change); RL.current.restyle?.(true); }, RL.phone ? 200 : 90); },
   set(change, g) {
     this.wait = 0; const m = Kid.look(); if (change.kind && change.kind !== m.kind) change = { ...change, coat: '' }; Object.assign(m, E.clean({ ...m, ...change })); if (change.glow) m.glow2 = '#' + new T.Color(m.glow).lerp(new T.Color('#2f4bff'), 0.45).getHexString();
-    RL.ui.keep(); RL.audio.wake(); if (!g?.say) RL.audio.blip(); this.fill(true); RL.current.restyle?.(); if (g?.move) RL.current.party?.(); if (g?.say && RL.current.me) RL.audio.previewVoice(RL.current.me); if (g?.pic === 'rear') RL.current.look?.('back'); else RL.current.look?.(this.view);
+    RL.ui.keep(); RL.audio.wake(); RL.audio.blip(); this.fill(true); RL.current.restyle?.(); if (g?.move) RL.current.party?.(); if (g?.pic === 'rear') RL.current.look?.('back'); else RL.current.look?.(this.view);
   },
   // ---- little pictures ----
   // Drawn by the game's own renderer into a small picture, one or two each frame, so they have the same light and fur as the real thing.
-  picture(el, look, shot) { const id = JSON.stringify([shot, E.pack(look)]), url = this.got.get(id); if (url) { el.style.backgroundImage = `url(${url})`; return; } this.jobs.push({ el, look, shot, id }); },
+  picture(el, look, shot) { const id = JSON.stringify([shot, E.pack({ ...look, size: 1 })]), url = this.got.get(id); if (url) { el.style.backgroundImage = `url(${url})`; return; } this.jobs.push({ el, look, shot, id }); },
   work() {
-    const t0 = performance.now(); while (this.jobs.length && performance.now() - t0 < 7) { const j = this.jobs.shift(); if (!j.el.isConnected) continue; let url = this.got.get(j.id); if (!url) { url = this.snap(j.look, E.shots[j.shot], j.shot === 'move' && j.look.party); if (this.got.size > 420) this.got.delete(this.got.keys().next().value); this.got.set(j.id, url); } j.el.style.backgroundImage = `url(${url})`; }
+    if (!this.jobs.length || RL.renderer.getContext().isContextLost() || (RL.phone && performance.now() - this.at < 150)) return; RL.tidy(); // phones let a change settle before redrawing the pictures
+    const t0 = performance.now(); while (this.jobs.length && performance.now() - t0 < 7) { let at = 0; if (RL.phone) { const b = $('opts').getBoundingClientRect(); this.jobs = this.jobs.filter((q) => q.el.isConnected); at = this.jobs.findIndex((q) => { const r = q.el.getBoundingClientRect(); return !r.width || (r.right > b.left - 90 && r.left < b.right + 90 && r.bottom > b.top - 90 && r.top < b.bottom + 90) || !$('opts').contains(q.el); }); if (at < 0) return; } // phones only draw the pictures you can see
+      const j = this.jobs.splice(at, 1)[0]; if (!j.el.isConnected) continue; let url = this.got.get(j.id); if (!url) { RL.busyAt = performance.now(); url = this.snap(j.look, E.shots[j.shot], j.shot === 'move' && j.look.party); if (this.got.size > (RL.phone ? 160 : 420)) this.got.delete(this.got.keys().next().value); this.got.set(j.id, url); } j.el.style.backgroundImage = `url(${url})`; }
   },
   snap(look, [from, to], move) {
-    const N = 144, r = RL.renderer, post = RL.post; if (!this.sc) {
+    const N = RL.phone ? 112 : 144, r = RL.renderer, post = RL.post; if (!this.sc) {
       const s = (this.sc = new T.Scene()); s.environment = RL.scene.environment; const sun = new T.DirectionalLight('#ffe6c8', 2.3), back = new T.DirectionalLight('#a9c4ff', 1.6); sun.position.set(4.2, 7.4, 6.4); back.position.set(-4, 5, -7); s.add(sun, back); this.cam = new T.PerspectiveCamera(24, 1, 0.1, 20); this.cam.layers.enable(2);
-      this.rt = new T.WebGLRenderTarget(N, N, { type: post.ok ? T.HalfFloatType : T.UnsignedByteType, samples: 4 }); this.out = new T.WebGLRenderTarget(N, N); this.px = new Uint8Array(N * N * 4); this.cv = document.createElement('canvas'); this.cv.width = this.cv.height = N; this.cx = this.cv.getContext('2d'); this.im = this.cx.createImageData(N, N);
+      this.rt = new T.WebGLRenderTarget(N, N, { type: post.ok ? T.HalfFloatType : T.UnsignedByteType, samples: RL.phone ? 2 : 4 }); this.out = new T.WebGLRenderTarget(N, N); this.px = new Uint8Array(N * N * 4); this.cv = document.createElement('canvas'); this.cv.width = this.cv.height = N; this.cx = this.cv.getContext('2d'); this.im = this.cx.createImageData(N, N);
       this.dev = new T.ShaderMaterial({ uniforms: { t: { value: this.rt.texture } }, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 v;void main(){v=vec2(uv.x,1.-uv.y);gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform sampler2D t;varying vec2 v;void main(){vec4 c=texture2D(t,v);vec3 m=c.a>0.?c.rgb/c.a:c.rgb;m=clamp((m*(2.51*m+.03))/(m*(2.43*m+.59)+.14),0.,1.);gl_FragColor=vec4(pow(m,vec3(1./2.2)),c.a);}' });
       this.qs = new T.Scene(); const q = new T.Mesh(new T.PlaneGeometry(2, 2), this.dev); q.frustumCulled = false; this.qs.add(q); this.qc = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     }

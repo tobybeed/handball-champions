@@ -33,8 +33,8 @@ class Doubles extends Duel {
   pickSquare(i) { return (near(i) ? 0 : 2) + (Math.random() < 0.5 ? 0 : 1); }
   // The stick covers the whole far side, so you choose which of them has to play it. With no direction held it goes to the one straight in front.
   aimAt(r, power, s = Input.world()) {
-    const skim = power > 0.8, j = skim ? 0.4 : 0.15, own = this.sq[r].pos.x < this.C.x ? -1 : 1; let x = Math.abs(s.x) < 0.2 ? own * 1.85 : s.x * (skim ? 3.2 : 3); if (Math.abs(x) < 0.55) x = 0.55 * (x < 0 ? -1 : 1);
-    x += this.C.x + rand(-j, j); const z = this.C.z + (near(r) ? -0.5 : 0.5) * this.C.d + s.z * (skim ? 1.2 : 1.05) + rand(-j, j) * 0.7; return { r: this.rankAt(x, z, 1), x, z };
+    const j = 0.15, own = this.sq[r].pos.x < this.C.x ? -1 : 1; let x = Math.abs(s.x) < 0.2 ? own * 1.85 : s.x * 3; if (Math.abs(x) < 0.55) x = 0.55 * (x < 0 ? -1 : 1);
+    x += this.C.x + rand(-j, j); const z = this.C.z + (near(r) ? -0.5 : 0.5) * this.C.d + s.z * 1.05 + rand(-j, j) * 0.7; return { r: this.rankAt(x, z, 1), x, z };
   }
   side(i) { return i ? 'your team' : 'them'; }
   label() { return `You and ${this.mate.name}`; }
@@ -57,8 +57,8 @@ class Doubles extends Duel {
 // ---------- you and a computer teammate ----------
 RL.games.duo = class extends Doubles {
   static info = {
-    name: '2v2', play: '2v2', duo: true, aka: 'You and a teammate, first to 11', a: 'Hit', b: 'Skim', c: 'Slog', off: 'Step off', length: 'First to 11',
-    how: ['You look after the right half of your side and your teammate has the left. If it lands in your half, it’s yours to hit.', 'Hold left or right to choose which of them has to play it. Deep and short work too.', 'Hit, Skim, Slog and the green are the same as one on one.'],
+    name: '2v2', play: '2v2', duo: true, aka: 'You and a teammate, first to 11', a: 'Hit', b: '', c: 'Slog', off: 'Step off', length: 'First to 11',
+    how: ['You look after the right half of your side and your teammate has the left. If it lands in your half, it’s yours to hit.', 'Hold left or right to choose which of them has to play it. Deep and short work too.', 'Hit, Slog and the green are the same as one on one.'],
     rule: 'The ball has to bounce on your own side first, then on theirs. Whoever wins the point serves, taking turns. First to 11, win by two.',
   };
 };
@@ -91,10 +91,10 @@ RL.games.duoLocal = class extends Doubles {
 // so nobody's timing ever waits for the internet. The person who started the match also runs any computer players.
 // Every hit and every point has the next number in one shared list. Everyone passes on the last few they know, so a message lost between two people still gets there.
 // If somebody leaves, freezes or loses their connection, a computer player takes their place. If it was the person who started it, the next person takes over that job.
-const WHY = ['Full!', 'Out!', 'Double!', 'Missed it!', 'Roller!', 'Too far!'], KINDS = ['normal', 'skim', 'slog'], idle = { x: 0, z: 0, m: 0 };
+const WHY = ['Full!', 'Out!', 'Double!', 'Missed it!', 'Roller!', 'Too far!'], idle = { x: 0, z: 0, m: 0 };
 const nums = (a, n) => Array.isArray(a) && a.length === n && a.every((v) => Number.isFinite(v) && Math.abs(v) < 200), slot = (v) => Number.isInteger(v) && v >= 0 && v < 4;
 RL.games.duoNet = class extends Doubles {
-  static info = { name: '2v2 online', play: '2v2', net: true, two: true, aka: '', a: 'Hit', b: 'Skim', c: 'Slog', off: 'Step off', length: 'First to 11', how: [] };
+  static info = { name: '2v2 online', play: '2v2', net: true, two: true, aka: '', a: 'Hit', b: '', c: 'Slog', off: 'Step off', length: 'First to 11', how: [] };
   // m: { id, seats: [{ peer, name, look } or null] by square as the starter sees it, ai: who the computer plays in each square, lvl, host, me, mine }
   lineUp() {
     const N = RL.net, m = (this.m = N.match); this.net = this.two = this.coop = true; this.flip = !near(m.mine); this.left = new Set(); this.keep = RL.levels.at; RL.levels.at = m.lvl; super.lineUp(); this.srv = this.flip ? 0 : 1;
@@ -138,8 +138,13 @@ RL.games.duoNet = class extends Doubles {
       for (const e of Array.isArray(g.ev) ? g.ev.slice(-6) : []) if (e && Number.isInteger(e.s) && e.s > this.seq && e.s < this.seq + 50 && !this.inbox.has(e.s) && this.fine(e)) { this.inbox.set(e.s, e); this.heardAt = now; if (this.sentSeq && e.s === this.sentSeq + 1 && e.el > 0) { const t = (now - this.sentAt - e.el) / 1000; if (t > 0 && t < 3) { RL.net.rtt = this.pinged ? lerp(RL.net.rtt, t, 0.4) : t; this.pinged = true; } } }
       for (const p of Array.isArray(g.p) ? g.p.slice(0, 4) : []) if (nums(p, 5) && slot(p[0])) { const r = this.turn(p[0]); if (this.owner(r) === who.peer) this.sq[r].spot = { x: this.C.x + clamp(p[1], -11, 11) * s, z: this.C.z + clamp(p[2], -9, 9) * s, vx: p[3] * s, vz: p[4] * s }; }
       if (!!g.pz !== !!this.away[who.peer]) { this.away[who.peer] = g.pz ? now : 0; if (g.pz && !this.over) RL.ui.tip(`${who.name} has paused`); }
-      if (g.bye) this.drop(who.peer); for (const i of Array.isArray(g.dr) ? g.dr.slice(0, 4) : []) if (slot(i) && this.m.seats[i]) this.drop(this.m.seats[i].peer);
+      if (g.bye) this.drop(who.peer); this.heed(who.peer, g.dr);
     }
+  }
+  // Only whoever runs things can say who has dropped. The next in line can too, once the one who was running things has gone (or that was me, and I've just come back).
+  heed(from, dr) {
+    const out = (Array.isArray(dr) ? dr.slice(0, 4) : []).filter((i) => slot(i) && this.m.seats[i]).map((i) => this.m.seats[i].peer), h = this.host(); if (!out.length || from !== [this.m.host, ...this.m.seats.map((s) => s?.peer)].find((p) => p && !this.left.has(p) && !out.includes(p))) return;
+    if (from === h || h === this.m.me || !RL.net.peer(h) || !this.seen[h] || (this.away[h] && RL.net.now() - this.away[h] > 15000)) out.forEach((p) => this.drop(p));
   }
   fine(e) { const d = e.d; return e.k === 'hit' ? nums(d, 19) && slot(d[17]) && (d[18] === -1 || slot(d[18])) : e.k === 'out' && nums(d, 4) && slot(d[0]); }
   take() {
@@ -147,7 +152,7 @@ RL.games.duoNet = class extends Doubles {
       const n = Math.min(...this.inbox.keys()); if (n <= this.seq) { this.inbox.delete(n); continue; } if (this.phase === 'dead' || this.phase === 'wait') return; // finish this point first
       const e = this.inbox.get(n), d = e.d, C = this.C, g = this.flip ? -1 : 1; this.inbox.delete(n); this.note(e);
       if (e.k === 'out') { const a = clamp(d[2] | 0, 0, 15), b = clamp(d[3] | 0, 0, 15); this.pts = this.flip ? [b, a] : [a, b]; this.ruled = true; this.out(this.turn(d[0]), WHY[d[1]] || 'Out!', this.b.pos.x, this.b.pos.z); this.ruled = false; continue; }
-      const b = this.b, [x, y, z, vx, vy, vz, pace, kind, tone, lx, lz, ux, uz, tHit, rise, run, rally] = d, h = this.turn(d[17]), to = d[18] < 0 ? -1 : this.turn(d[18]), f = this.sq[h], name = KINDS[kind] || 'normal', at = { x: C.x + x * g, y: clamp(y, 0.12, 3), z: C.z + z * g };
+      const b = this.b, [x, y, z, vx, vy, vz, pace, kind, tone, lx, lz, ux, uz, tHit, rise, run, rally] = d, h = this.turn(d[17]), to = d[18] < 0 ? -1 : this.turn(d[18]), f = this.sq[h], name = kind === 2 ? 'slog' : 'normal', at = { x: C.x + x * g, y: clamp(y, 0.12, 3), z: C.z + z * g };
       this.sq.forEach((k) => k.end('carry')); f.end('ready'); const from = b.view.clone(); b.holder = null; b.place(at.x, at.y, at.z); b.off = from.sub(b.pos); this.answering = true; this.hit(f, h, C.x + lx * g, C.z + lz * g, name); this.answering = false;
       this.rally = clamp(rally | 0, 1, 9999); this.recv = to; b.vel.set(vx * g, vy, vz * g); b.pace = clamp(pace, 0.4, 4); const L = { x: C.x + lx * g, z: C.z + lz * g, ux: ux * g, uz: uz * g }; this.land = { ...L, tHit: clamp(tHit, 0.1, 5), rise: clamp(rise, 0.02, 2), at: this.t, sx: L.x + L.ux * run, sz: L.z + L.uz * run };
       this.slogs = name === 'slog' ? Math.min(5, (this.slogs || 0) + 1) : Math.max(0, (this.slogs || 0) - 0.7); this.sq.forEach((k, i) => { k.plan = i === to && !this.seatOf(k) ? this.think(k, i) : null; }); if (to >= 0 && !this.own(to)) this.ease(RL.net.rtt / 2);
@@ -159,7 +164,7 @@ RL.games.duoNet = class extends Doubles {
   hit(k, r, x, z, kind = 'normal') { super.hit(k, r, x, z, kind); if (!this.answering) this.fresh = kind; }
   full(c) { super.full(c); if (!this.answering) this.bad = true; }
   post() {
-    const b = this.b, l = this.land, C = this.C, g = this.flip ? -1 : 1, r = (v) => Math.round(v * 1000) / 1000; this.tell('hit', [(b.pos.x - C.x) * g, b.pos.y, (b.pos.z - C.z) * g, b.vel.x * g, b.vel.y, b.vel.z * g, b.pace, Math.max(0, KINDS.indexOf(this.fresh)), this.bad ? 2 : 1, (l.x - C.x) * g, (l.z - C.z) * g, l.ux * g, l.uz * g, l.tHit, l.rise, Math.hypot(l.sx - l.x, l.sz - l.z), this.rally, this.turn(this.hitter), this.recv < 0 ? -1 : this.turn(this.recv)].map(r));
+    const b = this.b, l = this.land, C = this.C, g = this.flip ? -1 : 1, r = (v) => Math.round(v * 1000) / 1000; this.tell('hit', [(b.pos.x - C.x) * g, b.pos.y, (b.pos.z - C.z) * g, b.vel.x * g, b.vel.y, b.vel.z * g, b.pace, this.fresh === 'slog' ? 2 : 0, this.bad ? 2 : 1, (l.x - C.x) * g, (l.z - C.z) * g, l.ux * g, l.uz * g, l.tHit, l.rise, Math.hypot(l.sx - l.x, l.sz - l.z), this.rally, this.turn(this.hitter), this.recv < 0 ? -1 : this.turn(this.recv)].map(r));
     this.fresh = null; this.bad = false; if (this.recv >= 0 && !this.own(this.recv)) this.ease(RL.net.rtt);
   }
   // One screen calls each ball: the one it is going to, or the hitter's if it is going to nobody.

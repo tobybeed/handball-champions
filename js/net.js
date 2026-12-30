@@ -73,7 +73,7 @@ RL.net = {
 };
 
 RL.games.online = class extends RL.games.versus {
-  static info = { name: 'Play online', play: 'Online', net: true, two: true, aka: 'First to 11', a: 'Hit', b: 'Skim', c: 'Slog', off: 'Step off', length: 'First to 11', how: [] };
+  static info = { name: 'Play online', play: 'Online', net: true, two: true, aka: 'First to 11', a: 'Hit', b: '', c: 'Slog', off: 'Step off', length: 'First to 11', how: [] };
   net = true;
   lineUp() {
     const N = RL.net, m = N.match; this.net = true; this.m = m; this.keep = RL.levels.at; RL.levels.at = m.lvl; super.lineUp(); Input.seats = null; this.srv = m.first ? 1 : 0;
@@ -111,7 +111,7 @@ RL.games.online = class extends RL.games.versus {
       const e = this.inbox[0]; if (e.k !== 'bye' && (this.phase === 'dead' || this.phase === 'wait')) return; this.inbox.shift(); const d = e.d, C = this.C;
       if (e.k === 'bye') return this.gone(`${this.foe.name} stepped off`);
       if (e.k === 'out') { const why = ['Full!', 'Out!', 'Double!', 'Missed it!', 'Roller!', 'Too far!'][d[1]] || 'Out!'; this.pts = [clamp(d[4] | 0, 0, 15), clamp(d[3] | 0, 0, 15)]; this.ruled = true; this.out(d[0] ? 0 : 1, why, this.b.pos.x, this.b.pos.z); this.ruled = false; continue; }
-      const b = this.b, f = this.foe, [x, y, z, vx, vy, vz, pace, kind, tone, lx, lz, ux, uz, tHit, rise, , rally] = d, name = ['normal', 'skim', 'slog'][kind] || 'normal', at = { x: C.x - x, y: clamp(y, 0.12, 3), z: C.z - z };
+      const b = this.b, f = this.foe, [x, y, z, vx, vy, vz, pace, kind, tone, lx, lz, ux, uz, tHit, rise, , rally] = d, name = kind === 2 ? 'slog' : 'normal', at = { x: C.x - x, y: clamp(y, 0.12, 3), z: C.z - z };
       f.end('carry'); f.end('ready'); const from = b.view.clone(); b.holder = null; b.place(at.x, at.y, at.z); b.off = from.sub(b.pos); this.answering = true; this.hit(f, 0, C.x - lx, C.z - lz, name); this.answering = false; this.rally = rally;
       b.vel.set(-vx, vy, -vz); b.pace = clamp(pace, 0.4, 4); this.land = { x: C.x - lx, z: C.z - lz, ux: -ux, uz: -uz, tHit: clamp(tHit, 0.1, 5), rise: clamp(rise, 0.02, 2), at: this.t, sx: C.x - lx - ux * d[15], sz: C.z - lz - uz * d[15] }; this.recv = this.rankAt(this.land.x, this.land.z, 0.05);
       if (tone === 2) RL.ui.float('Mistimed', at); else if (name === 'slog') { RL.ui.float('SLOG!', at, 'gold huge'); }
@@ -121,7 +121,7 @@ RL.games.online = class extends RL.games.versus {
   full(c) { super.full(c); if (!this.answering) this.bad = true; }
   // My shot is on its way: tell them exactly how it left, then ease it off here by the length of the round trip.
   post() {
-    const b = this.b, l = this.land, C = this.C, r = (v) => Math.round(v * 1000) / 1000; this.tell('hit', [b.pos.x - C.x, b.pos.y, b.pos.z - C.z, b.vel.x, b.vel.y, b.vel.z, b.pace, { skim: 1, slog: 2 }[this.fresh] || 0, this.bad ? 2 : 1, l.x - C.x, l.z - C.z, l.ux, l.uz, l.tHit, l.rise, Math.hypot(l.sx - l.x, l.sz - l.z), this.rally].map(r));
+    const b = this.b, l = this.land, C = this.C, r = (v) => Math.round(v * 1000) / 1000; this.tell('hit', [b.pos.x - C.x, b.pos.y, b.pos.z - C.z, b.vel.x, b.vel.y, b.vel.z, b.pace, this.fresh === 'slog' ? 2 : 0, this.bad ? 2 : 1, l.x - C.x, l.z - C.z, l.ux, l.uz, l.tHit, l.rise, Math.hypot(l.sx - l.x, l.sz - l.z), this.rally].map(r));
     this.fresh = null; this.bad = false; const f = Math.max(0.5, l.tHit / (l.tHit + Math.min(0.5, RL.net.rtt))); b.pace *= f; l.tHit /= f; l.rise /= f;
   }
   // Only the person the ball is coming to can call it, so both screens always agree.
@@ -135,11 +135,12 @@ RL.games.online = class extends RL.games.versus {
   update(dt) { this.take(); if (this.over) return; if (this.phase === 'serve' && this.srv === 0) this.serveT = 0; super.update(dt); if (this.fresh) this.post(); }
   draw() {
     super.draw(); const N = RL.net, now = N.now(), dt = Math.min(0.1, (now - (this.drawnAt || now)) / 1000); this.drawnAt = now; if (now - this.saidAt > 50 && !this.over) this.speak(); if (this.over || this.phase === 'leave' || this.ended) return;
-    const linked = N.state === 'on' && N.room.connected(), p = linked && N.peer(this.m.peer); this.lostT = p ? 0 : this.lostT + dt; this.lateT = this.here ? 0 : this.lateT + dt;
+    const linked = N.state === 'on' && N.room.connected(), p = linked && N.peer(this.m.peer), joined = p && (!this.here || p.presence.g?.i === this.m.id); this.lostT = joined ? 0 : this.lostT + dt; this.lateT = this.here ? 0 : this.lateT + dt;
     if (this.lostT > 2 && !this.warned) { this.warned = true; RL.ui.tip(linked ? `Waiting for ${this.foe.name}` : 'Reconnecting'); } if (!this.lostT) this.warned = false;
     if (N.state !== 'on' || this.lostT > (linked ? 6 : 15) || this.lateT > 15) this.gone(linked ? `${this.foe.name} left` : 'Connection lost');
   }
-  gone(head) { if (this.ended || this.over) return; this.ended = true; this.head = head; this.phase = 'dead'; this.timers = []; this.notes = [`It was ${this.pts[1]} to ${this.pts[0]}.`]; this.kids.forEach((k) => k.stop()); if (RL.paused) { RL.ui.hide(); RL.paused = false; RL.playing = true; } RL.ui.call(head, 'good'); this.after(1.4, () => this.finish(0)); }
+  // Says goodbye too, so a friend who comes back later doesn't sit in a match that is already finished.
+  gone(head) { if (this.ended || this.over) return; this.tell('bye'); this.ended = true; this.head = head; this.phase = 'dead'; this.timers = []; this.notes = [`It was ${this.pts[1]} to ${this.pts[0]}.`]; this.kids.forEach((k) => k.stop()); if (RL.paused) { RL.ui.hide(); RL.paused = false; RL.playing = true; } RL.ui.call(head, 'good'); this.after(1.4, () => this.finish(0)); }
   stepOff() { this.tell('bye'); this.ended = true; super.stepOff(); }
   dispose() { if (!this.over && !this.ended) this.tell('bye'); if (RL.net.match === this.m) RL.net.match = null; RL.levels.at = this.keep; super.dispose(); }
 };

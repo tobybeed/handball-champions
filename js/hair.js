@@ -137,5 +137,5 @@ const Hair = (() => {
   const make = (cut, hat) => (built[cut + (hat ? 1 : 0)] ||= (() => { const c = new Comb(7 + cut.length * 13, hat), extra = (STYLES[cut] || STYLES.short)[1](c) || {}; return { geo: c.done(), ...extra }; })());
   // Little tufts for cheeks, chests and tail tips on the animals.
   const tuft = (pts, w, th, rnd = 0.5, o) => lock(pts.map((p) => (Array.isArray(p) ? v3(p) : p)), w, th, rnd, o);
-  return { make, STYLES, lock, tuft, tangents, Comb, surf, normal, curve, plait };
+  return { built, make, STYLES, lock, tuft, tangents, Comb, surf, normal, curve, plait };
 })();

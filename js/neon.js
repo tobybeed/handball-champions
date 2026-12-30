@@ -37,7 +37,7 @@ const G = { oct: (r) => keep(`o${r}`, () => new T.OctahedronGeometry(r)) };
 function buildArena() {
   const canvas=document.createElement('canvas'), ctx=canvas.getContext('2d');
   // Render the stadium at up to 4K width; keep the mobile texture budget small.
-  const width=Math.min(RL.renderer.capabilities.maxTextureSize, Math.max(innerWidth,innerHeight)*devicePixelRatio>=1920 ? 4096 : 2400);
+  const width=Math.min(RL.renderer.capabilities.maxTextureSize, Math.max(innerWidth,innerHeight)*devicePixelRatio>=1920 && !RL.phone ? 4096 : RL.phone ? 1600 : 2400);
   canvas.width=width;canvas.height=width/2;ctx.scale(width/2400,width/2400);
   let seed=26;
   const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
@@ -205,12 +205,14 @@ RL.world = {
   // Film-set lighting for the characters: a warm key from the front, a cool edge from behind, and big soft lamps all round reflected in eyes and hair.
   // The arena draws its own light, so none of this touches it.
   lights(scene, C) {
-    const sun = (this.sun = new T.DirectionalLight('#ffe6c8', 2.1)); sun.position.set(C.x + 4.2, 7.4, C.z + 6.4); sun.target.position.set(C.x, 0, C.z); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -5.6, right: 5.6, top: 5.2, bottom: -5.2, near: 1, far: 20 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.012; sun.shadow.radius = 3; scene.add(sun, sun.target); Paint.U.sun.value.copy(sun.position).sub(sun.target.position).normalize();
+    const sun = (this.sun = new T.DirectionalLight('#ffe6c8', 2.1)); sun.position.set(C.x + 4.2, 7.4, C.z + 6.4); sun.target.position.set(C.x, 0, C.z); sun.castShadow = true; sun.shadow.mapSize.setScalar(RL.phone ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -5.6, right: 5.6, top: 5.2, bottom: -5.2, near: 1, far: 20 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.012; sun.shadow.radius = 3; scene.add(sun, sun.target); Paint.U.sun.value.copy(sun.position).sub(sun.target.position).normalize();
     const back = new T.DirectionalLight('#a9c4ff', 1.5); back.position.set(C.x - 4, 5, C.z - 7); back.target.position.set(C.x, 1, C.z); scene.add(back, back.target);
     const room = new T.Scene(), lamp = (c, k, w, h, x, y, z) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: lin(c).multiplyScalar(k), side: T.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); room.add(m); };
     room.add(new T.Mesh(new T.SphereGeometry(20, 32, 16), new T.ShaderMaterial({ side: T.BackSide, vertexShader: 'varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 v;void main(){float h=v.y*.5+.5;gl_FragColor=vec4(mix(vec3(.075,.07,.115),vec3(.3,.34,.46),smoothstep(.15,1.,h))+vec3(.16,.1,.07)*pow(max(v.z*.5+.5,0.),2.),1.);}' })));
     lamp('#fff0dc', 5, 7, 6, 6, 7, 9); lamp('#dfe8ff', 2.2, 6, 9, -11, 3, 5); lamp('#cfe0ff', 3, 9, 4, 2, 8, -10); lamp('#ffd9c0', 1, 12, 3, 0, -6, 7);
-    const pm = new T.PMREMGenerator(RL.renderer); scene.environment = pm.fromScene(room, 0.02).texture; pm.dispose();
+    // The lamps are baked into a picture on the graphics card. If the card is reset (phones do this when memory runs short) it has to be baked again, or everyone goes dark.
+    this.relight = () => { const pm = new T.PMREMGenerator(RL.renderer); scene.environment = pm.fromScene(room, 0.02).texture; pm.dispose(); if (RL.editor?.sc) RL.editor.sc.environment = scene.environment; }; this.relight();
+    RL.renderer.domElement.addEventListener('webglcontextrestored', () => { this.relight(); RL.kept = null; });
     this.glowBall = new T.PointLight('#fff', 0, 3.2, 1.6); scene.add(this.glowBall); // the ball lights whoever it passes, a little
   },
   court(me, foe) { this.cm[0].color.set(me).multiplyScalar(1.7); this.cm[1].color.set(foe).multiplyScalar(1.7); U.foe.value.set(foe); this.cols = [me, foe]; },
@@ -265,11 +267,11 @@ RL.post = {
       vec3 top=texture2D(t,v+dy).rgb,bot=texture2D(t,v-dy).rgb;
       vec3 lo=min(min(l,r),min(top,bot)),hi=max(max(l,r),max(top,bot));
       vec3 detail=m-.25*(l+r+top+bot);
-      vec3 gain=.24/(1.+4.*(hi-lo));
+      vec3 gain=${RL.phone ? '.5/(1.+3.*(hi-lo))' : '.24/(1.+4.*(hi-lo))'}; // phones draw fewer dots, so they get more sharpening
       m=clamp(m+gain*detail,min(m,lo),max(m,hi));
       m+=texture2D(a,v).rgb*(.4-.1*k)+texture2D(b,v).rgb*(.32-.16*k)+texture2D(c,v).rgb*(.26-.18*k);m+=f*(.25+dot(d,d));m*=1.-dot(d,d)*.75;m*=.92;m=clamp((m*(2.51*m+.03))/(m*(2.43*m+.59)+.14),0.,1.);gl_FragColor=vec4(m,1.);
       #include <colorspace_fragment>
-      gl_FragColor.rgb+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/200.; // a touch of grain, so soft light never steps into rings
+      gl_FragColor.rgb+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/${RL.phone ? '400.' : '200.'}; // a touch of grain, so soft light never steps into rings
       }`);
   },
   pass(m, to) { this.quad.material = m; this.r.setRenderTarget(to); this.r.render(this.qs, this.cam); },
@@ -277,7 +279,7 @@ RL.post = {
   render(scene, cam) {
     const r = this.r, W = RL.world, z = r.getDrawingBufferSize(this._z ||= new T.Vector2()); if (!this.ok) return r.render(scene, cam);
     if (!z.equals(this.size)) { this.size.copy(z); this.main.setSize(z.x, z.y); this.ref.setSize(Math.max(2, z.x >> 1), Math.max(2, z.y >> 1)); this.lv.forEach((l, i) => l.forEach((q) => q.setSize(Math.max(2, z.x >> (i + 2)), Math.max(2, z.y >> (i + 2))))); W.floorU.uRes.value.copy(z); }
-    const mirror = RL.mode !== "title" && this.mirror && RL.quality > 0.8;
+    const mirror = !RL.phone && RL.mode !== "title" && this.mirror && RL.quality > 0.8;
     if (mirror) { const m = this.mc; cam.updateMatrixWorld(); this.mm.multiplyMatrices(this.flip, cam.matrixWorld).multiply(this.turn); this.mm.decompose(m.position, m.quaternion, m.scale); m.projectionMatrix.copy(cam.projectionMatrix); m.projectionMatrixInverse.copy(cam.projectionMatrixInverse); W.floor.visible = W.sky.visible = false; r.setRenderTarget(this.ref); r.render(scene, m); W.floor.visible = W.sky.visible = true; W.floorU.uM.value = this.ref.texture; }
     W.floorU.uOn.value = mirror ? 1 : 0; r.setRenderTarget(this.main); r.render(scene, cam);
     let src = this.main.texture; this.lv.forEach(([a, b], i) => { const p = this.pick.uniforms; p.t.value = src; p.p.value.set(.25 / a.width, .25 / a.height); p.k.value = i ? 0 : 1; this.pass(this.pick, a); const q = this.blur.uniforms; q.t.value = a.texture; q.p.value.set(1 / a.width, 0); this.pass(this.blur, b); q.t.value = b.texture; q.p.value.set(0, 1 / a.height); this.pass(this.blur, a); src = a.texture; });

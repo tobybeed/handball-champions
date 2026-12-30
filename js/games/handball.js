@@ -3,8 +3,8 @@
 RL.games.handball = class extends Game {
   static info = {
     name: 'Handball', aka: 'Also called downball or four square', spot: { x: -16, z: 5.6 },
-    how: ['Run to the ball after it bounces in your square.', 'Watch the meter above you and press Hit or Skim in the green. Hold a direction to aim. It’s green or miss: outside it the ball goes full and you’re out. The green shrinks on harder levels.', 'Skim is low and fast. Slog is a rocket that’s nearly impossible to return, but only if you stop the meter in the small gold block.'],
-    rule: 'Your hit has to bounce in your own square first. Climb from Dunce to King. No clock: play as long as you like, then step off.', a: 'Hit', b: 'Skim', c: 'Slog', length: 'Until you step off',
+    how: ['Run to the ball after it bounces in your square.', 'Watch the meter above you and press Hit in the green. Hold a direction to aim. It’s green or miss: outside it the ball goes full and you’re out. The green shrinks on harder levels.', 'Slog is a rocket that’s nearly impossible to return, but only if you stop the meter in the small gold block.'],
+    rule: 'Your hit has to bounce in your own square first. Climb from Dunce to King. No clock: play as long as you like, then step off.', a: 'Hit', b: '', c: 'Slog', length: 'Until you step off',
   };
   constructor() {
     super(); this.untimed = true; /* no clock in handball: you play until you step off */ this.C = RL.COURT; this.names = ['King', 'Queen', 'Jack', 'Dunce'];
@@ -64,7 +64,7 @@ RL.games.handball = class extends Game {
   serveTip() { return 'Your serve! Aim and press Hit'; }
   // Works out the push needed for own-square bounce then landing on (tx, tz).
   hit(kid, r, tx, tz, kind = 'normal') {
-    const b = this.b, p = b.pos, base = { normal: -3.4, skim: -1.3, slog: -1.3, lob: -5.2 }[kind];
+    const b = this.b, p = b.pos, base = kind === 'slog' ? -1.3 : -3.4;
     const solve = (x, z) => { // softest change of angle that still bounces in the hitter's own square
       const D = Math.hypot(x - p.x, z - p.z) || 0.1, ux = (x - p.x) / D, uz = (z - p.z) / D;
       const plan = (vy) => { const t1 = (vy + Math.sqrt(vy * vy + 2 * b.g * Math.max(0.01, p.y - b.r))) / b.g, up = Math.abs(vy - b.g * t1) * b.e, t2 = (2 * up) / b.g, vh = D / (t1 + t2); return { vy, t1, t2, vh, up, ux, uz, x, z, bx: p.x + ux * vh * t1, bz: p.z + uz * vh * t1 }; };
@@ -79,12 +79,12 @@ RL.games.handball = class extends Game {
     if (!best) { const h = this.centre(r); p.x = lerp(p.x, h.x, 0.5); p.z = lerp(p.z, h.z, 0.5); best = solve(tx, tz) || { vy: base, t1: 0.2, t2: 0.6, vh: 3, up: 3, ux: 0, uz: 0 }; }
     tx = best.x ?? tx; tz = best.z ?? tz; const { ux, uz } = best;
     b.holder = null; b.rolling = false; b.launch(ux * best.vh, best.vy, uz * best.vh);
-    b.pace = this.tempo() * this.quick * (kind === 'skim' ? 1.08 : 1); if (kind === 'slog') b.pace = Math.max(1.75 * this.quick, b.pace * 1.5); this.slog = kind === 'slog';
+    b.pace = this.tempo() * this.quick; if (kind === 'slog') b.pace = Math.max(1.75 * this.quick, b.pace * 1.5); this.slog = kind === 'slog';
     // Where the ball will be easiest to hit after it lands: used by the other kids and by the player's footwork.
     const up2 = Math.sqrt(best.up ** 2) * b.e, ta = up2 / b.g; this.land = { x: tx, z: tz, ux, uz, tHit: (best.t1 + best.t2 + ta) / b.pace, rise: ta / b.pace, at: this.t, sx: tx + ux * (best.vh * ta + 0.5), sz: tz + uz * (best.vh * ta + 0.5) };
     this.phase = 'own'; this.hitter = r; this.rally++; kid.act('hit', false); kid.reach(p.x, p.y, p.z); kid.hitT = 0.09; kid.hitAt = p.clone();
     b.fire = this.slog; if (this.slog) { RL.fx.spark(p.x, p.y, p.z, 26, '#ffc52e'); RL.audio.crack(); RL.audio.boot(); RL.cam.shake(0.45); } else RL.fx.spark(p.x, p.y, p.z, 4, '#fff');
-    RL.audio.slap(kind === 'skim' ? 1 : 0.75); kid.mouthGoal = 0.6; this.after(0.3, () => (kid.mouthGoal = 0.15));
+    RL.audio.slap(0.75); kid.mouthGoal = 0.6; this.after(0.3, () => (kid.mouthGoal = 0.15));
     this.recv = this.rankAt(tx, tz, 0.05); this.sq.forEach((k, i) => { k.plan = i === this.recv && !this.seatOf(k) ? this.think(k, i) : null; }); this.seats.forEach((q) => (q.armed = 0));
   }
   // Decide in advance whether this kid will muck it up, so mistakes look natural.
@@ -101,7 +101,7 @@ RL.games.handball = class extends Game {
   aimAt(r, power, s = Input.world()) { // target square in the direction being held
     let best = -1, bs = -9;
     for (let i = 0; i < this.sq.length; i++) { if (i === r) continue; const c = this.centre(i), h = this.centre(r), d = Math.hypot(c.x - h.x, c.z - h.z), dot = s.m > 0.25 ? ((c.x - h.x) * s.x + (c.z - h.z) * s.z) / d : i === (r === 0 ? 2 : 0) ? 1 : 0; if (dot > bs) { bs = dot; best = i; } }
-    const c = this.centre(best), push = s.m > 0.25 ? power : 0; const j = power > 0.8 ? 0.42 : 0.12;
+    const c = this.centre(best), push = s.m > 0.25 ? power : 0; const j = 0.12;
     return { r: best, x: c.x + s.x * push + rand(-j, j), z: c.z + s.z * push + rand(-j, j) };
   }
   // A slog goes to the corner furthest from whoever has to get it, or where you point it in 1v1.
@@ -167,17 +167,17 @@ RL.games.handball = class extends Game {
   // One person's turn at the controls.
   play(q) {
     const b = this.b, me = q.k, my = this.sq.indexOf(me); this.run(q);
-    const coming = this.recv === my && this.hitter !== my, A = q.inp.consume('a', 0.05), B = q.inp.consume('b', 0.05), S = q.inp.consume('c', 0.05), ideal = this.land.at + this.land.tHit;
+    const coming = this.recv === my && this.hitter !== my, A = q.inp.consume('a', 0.05), S = q.inp.consume('c', 0.05), ideal = this.land.at + this.land.tHit;
     // The first press is the one that counts. A swing a whole second early is just a practice swing.
-    if (A || B || S) { if (coming && this.t - ideal > -METER.from) { if (!q.armed) { q.armed = S ? 3 : B ? 2 : 1; q.armT = this.t; const e = this.t - ideal; q.swung = { e, slog: S, win: this.windows(), tone: this.green(e, S) ? 'crisp' : 'full' }; } } else { me.act('hit'); RL.audio.whoosh(0.6); } }
+    if (A || S) { if (coming && this.t - ideal > -METER.from) { if (!q.armed) { q.armed = S ? 2 : 1; q.armT = this.t; const e = this.t - ideal; q.swung = { e, slog: S, win: this.windows(), tone: this.green(e, S) ? 'crisp' : 'full' }; } } else { me.act('hit'); RL.audio.whoosh(0.6); } }
     if (coming) me.act('ready'); else me.end('ready');
     if (this.phase === 'play' && coming) {
       const d = Math.hypot(b.pos.x - me.pos.x, b.pos.z - me.pos.z), since = this.t - this.landT;
       if (d < 1.5) me.reach(b.pos.x, b.pos.y, b.pos.z);
       if (q.armed && d < 1.5 && since > 0.09 && b.pos.y < 1.75) {
-        const s = q.inp.world(), e = q.armT - ideal, slog = q.armed === 3, good = this.green(e, slog), at = { x: b.pos.x, y: b.pos.y, z: b.pos.z }; me.end('ready'); if (q.swung) q.swung.gone = this.t + 0.45;
+        const s = q.inp.world(), e = q.armT - ideal, slog = q.armed === 2, good = this.green(e, slog), at = { x: b.pos.x, y: b.pos.y, z: b.pos.z }; me.end('ready'); if (q.swung) q.swung.gone = this.t + 0.45;
         if (!good) { const a = this.aimAt(my, 0.3, s); this.hit(me, my, a.x, a.z); this.full(this.centre(a.r)); RL.ui.float(e < 0 ? 'Too early' : 'Too late', at); return; }
-        const kind = slog ? 'slog' : q.armed === 2 ? 'skim' : 'normal', a = kind === 'slog' ? this.slogAt(my, s) : this.aimAt(my, kind === 'skim' ? 1.0 : 0.65, s);
+        const kind = slog ? 'slog' : 'normal', a = slog ? this.slogAt(my, s) : this.aimAt(my, 0.65, s);
         if (kind === 'slog') { RL.ui.float('SLOG!', at, 'gold huge'); RL.hitstop(0.1); RL.cam.kick(3.6); }
         else { RL.ui.float('Green!', at, 'green'); RL.hitstop(0.03); RL.cam.kick(1.2); RL.fx.spark(at.x, at.y, at.z, 10); this.hot = Math.random() < 0.6; }
         this.slogs = kind === 'slog' ? Math.min(5, (this.slogs || 0) + 1) : Math.max(0, (this.slogs || 0) - 0.7); this.hit(me, my, a.x, a.z, kind); if (!slog) { b.pace *= 1.05; if (this.two) { this.land.tHit /= 1.05; this.land.rise /= 1.05; } }
@@ -191,7 +191,7 @@ RL.games.handball = class extends Game {
     if (slip === 'wide') { const dx = c.x - h.x, dz = c.z - h.z, l = Math.hypot(dx, dz); x += (dx / l) * this.wideBy; z += (dz / l) * this.wideBy; }
     // From World Class up they can slog too.
     if (!slip && this.rally > 2 && Math.random() < [0, 0, 0, 0, 0.05, 0.1, 0.16][RL.levels.at]) { RL.ui.float('SLOG!', this.b.pos, 'gold huge'); return this.hit(k, i, x, z, 'slog'); }
-    this.hit(k, i, x, z, Math.random() < RL.mix('att', 0.05, 0.3, 0.5) ? 'skim' : 'normal');
+    this.hit(k, i, x, z);
     if (slip === 'full') this.full(c);
   }
   run(q) {

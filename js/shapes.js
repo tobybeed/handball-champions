@@ -87,5 +87,5 @@ const Shape = (() => {
   }
   // Rings for a Limb from a few [along, half width, half depth] stops, smoothed.
   const rings = (stops, n = 3, fold = 0) => { const R = stops.map((r) => [r[0], r[1], r[2] ?? r[1]]), out = []; for (let i = 0; i < R.length - 1; i++) for (let j = 0; j < n; j++) out.push([...R[i].map((_, q) => cr((R[i - 1] || R[i])[q], R[i][q], R[i + 1][q], (R[i + 2] || R[i + 1])[q], j / n)), 0]); out.forEach((r) => (r[3] = fold * smooth((r[0] - 0.02) / 0.25))); out.push([...R[R.length - 1], 0]); return out; };
-  return { keep, shade, blend, bump, seeded, grid, fine, loft, pipe, band, merge, at, sph, cyl, ring, lathe, Limb, Pants, rings };
+  return { keep, geos, shade, blend, bump, seeded, grid, fine, loft, pipe, band, merge, at, sph, cyl, ring, lathe, Limb, Pants, rings };
 })();

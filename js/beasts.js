@@ -68,7 +68,7 @@
   // ---- fur ----
   // A solid coat with thin shells over it. The same helper dresses heads, tails, arms and paws.
   function coat(k, geo, parent, len, { cast = true, tint = '#ffffff', shells, lips } = {}) {
-    const n = shells || (k.o.far ? 5 : Input.touch || RL.lite ? 7 : P.SHELLS), base = k.add(geo, P.under(tint, lips), parent, 0, 0, 0, cast), f = new T.InstancedMesh(geo, P.fur(tint, len, n), n), I = new T.Matrix4(); for (let i = 0; i < n; i++) f.setMatrixAt(i, I); f.layers.set(2); f.frustumCulled = false; f.receiveShadow = true; base.frustumCulled = false; parent.add(f); return [base, f];
+    const n = RL.phone ? (k.scene === RL.editor?.sc ? 4 : 6) : shells || (k.o.far ? 5 : RL.phone || Input.touch || RL.lite ? 7 : P.SHELLS), base = k.add(geo, P.under(tint, lips), parent, 0, 0, 0, cast), f = new T.InstancedMesh(geo, P.fur(tint, len, n), n), I = new T.Matrix4(); for (let i = 0; i < n; i++) f.setMatrixAt(i, I); f.layers.set(2); f.frustumCulled = false; f.receiveShadow = true; base.frustumCulled = false; parent.add(f); return [base, f];
   }
   // Limbs move, so their strands are rooted to where they would be on a straight limb.
   function limbAttr(l, length, color) { const { R, cs, geo } = l, n = R.length * cs.length, F = new Float32Array(n * 3), L = new Float32Array(n), C = new Float32Array(n * 3); R.forEach((r, j) => cs.forEach((c, i) => { const q = j * cs.length + i; F.set([c[0] * r[1] * 330, r[0] * length * 330, c[1] * r[2] * 330], q * 3); const [cr, cg, cb, len = 1] = color(r[0], c[2]); L[q] = len; C.set([cr, cg, cb], q * 3); })); geo.setAttribute('aF', new T.BufferAttribute(F, 3)); geo.setAttribute('aL', new T.BufferAttribute(L, 1)); geo.setAttribute('color', new T.BufferAttribute(C, 3)); }
@@ -145,7 +145,7 @@
     };
   }
   RL.coat = coat;
-  function shellsOn(k, m, geo, len) { const n = k.o.far ? 4 : Input.touch || RL.lite ? 6 : 9, f = new T.InstancedMesh(geo, P.fur('#ffffff', len, n), n), I = new T.Matrix4(); for (let i = 0; i < n; i++) f.setMatrixAt(i, I); f.layers.set(2); f.frustumCulled = false; f.receiveShadow = true; m.parent.add(f); return f; }
+  function shellsOn(k, m, geo, len) { const n = RL.phone ? (k.scene === RL.editor?.sc ? 4 : 5) : k.o.far ? 4 : RL.phone || Input.touch || RL.lite ? 6 : 9, f = new T.InstancedMesh(geo, P.fur('#ffffff', len, n), n), I = new T.Matrix4(); for (let i = 0; i < n; i++) f.setMatrixAt(i, I); f.layers.set(2); f.frustumCulled = false; f.receiveShadow = true; m.parent.add(f); return f; }
   RL.furAttr2 = (g) => { const l = g.attributes.aL, c = g.attributes.color; RL.furAttr(g); g.setAttribute('aL', l); g.setAttribute('color', c); return g; };
 
   // Tails are one long bending limb, wagging from the root with the tip following behind.

@@ -123,7 +123,7 @@ const T = (RL.cup = {
 });
 
 RL.games.cup = class extends RL.games.duel {
-  static info = { name: 'Tournament', play: 'Tournament', cup: true, aka: '', a: 'Hit', b: 'Skim', c: 'Slog', off: 'Forfeit', length: 'First to 11', how: [] };
+  static info = { name: 'Tournament', play: 'Tournament', cup: true, aka: '', a: 'Hit', b: '', c: 'Slog', off: 'Forfeit', length: 'First to 11', how: [] };
   cup = true;
   lineUp() { this.n = T.now; this.keep = RL.levels.at; RL.levels.at = this.n.level; super.lineUp(); this.foe.name = T.title(this.n.foe); }
   // The person drawn against you, in a court colour that can't be mixed up with yours. Whoever makes an Ultimate final wears the crown.

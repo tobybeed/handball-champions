@@ -79,7 +79,7 @@ const Beard = (() => {
     const s = STYLES[o.beard]?.[1]; if (!s || s.skin) return; const B = grown(o.beard, o.face in Heads.FACE ? o.face : 'soft'), g = (k.beardG = new T.Group()), c = o.beardC || o.hair; h.add(g);
     const m = (k.beardM = Paint.hairMat(c, { uTip: { value: new T.Color(c) }, uTipK: { value: 0 }, uLag: { value: v(0, 0, 0) } }));
     if (B.fur) RL.coat(k, B.fur, g, s.len, { tint: c, shells: 7 }); if (B.geo) k.add(B.geo, m, g); if (B.tash) k.add(B.tash, m, h);
-    const low = B.hang || B.plaits ? new T.Group() : null; if (low) { low.position.copy(_p); g.add(low); if (B.hang) k.add(B.hang, m, low, -_p.x, -_p.y, -_p.z); (B.plaits || []).forEach(([x, y, z, len, tilt]) => { const q = new T.Group(); q.position.set(x - _p.x, y - _p.y, z - _p.z); q.rotation.z = tilt; low.add(q); k.add(Hair.plait(len), m, q).scale.set(1.15, 1, 1.15); k.add(Shape.ring(0.0135, 0.006, 20), Paint.metal('#d9b45a'), q, 0, -len * 0.94, 0); k.add(Shape.ring(0.024, 0.007, 20), Paint.metal('#d9b45a'), q, 0, -0.012, 0); }); }
+    const low = B.hang || B.plaits ? new T.Group() : null; if (low) { low.position.copy(_p); g.add(low); if (B.hang) k.add(B.hang, m, low, -_p.x, -_p.y, -_p.z); (B.plaits || []).forEach(([x, y, z, len, tilt]) => { const q = new T.Group(); q.position.set(x - _p.x, y - _p.y, z - _p.z); q.rotation.z = tilt; low.add(q); k.add(Shape.keep(`plait${len}`, () => Hair.plait(len)), m, q).scale.set(1.15, 1, 1.15); k.add(Shape.ring(0.0135, 0.006, 20), Paint.metal('#d9b45a'), q, 0, -len * 0.94, 0); k.add(Shape.ring(0.024, 0.007, 20), Paint.metal('#d9b45a'), q, 0, -0.012, 0); }); }
     let sw = 0, fw = 0; k.springs.push((dt, q) => { g.position.y = -q.mood.open * 0.022; const v0 = q.vel, a = q.yaw + q.headYaw, x = v0.x * C(a) - v0.z * S(a); sw = damp(sw, clamp(-x * 0.05 - q.leanS.x * 0.5, -0.35, 0.35), 7, dt); fw = damp(fw, Math.max(0, q.torso.rotation.x) * 0.8 + Math.max(0, -q.vy * 0.03), 9, dt); if (low) low.rotation.set(-q.head.rotation.x - Math.min(0.7, fw), 0, sw - q.head.rotation.z); });
   }
   // Stubble: thousands of dots with a soft shade under them. x: the canvas, already scaled to the face.
@@ -89,5 +89,5 @@ const Beard = (() => {
     for (let i = 0; i < 2600; i++) { const X = (r() - 0.5) * 0.36, y = lerp(-0.25, 0.03, r()), q = deep(X, y); if (q <= 0.05) continue; x.fillStyle = `rgba(${rgb},${0.028 * k * q})`; x.beginPath(); x.arc(X, y, 0.008, 0, TAU); x.fill(); }
     for (let i = 0; i < 9000 * k; i++) { const X = (r() - 0.5) * 0.36, y = lerp(-0.25, 0.03, r()); if (r() > deep(X, y)) continue; x.fillStyle = `rgba(${rgb},${(0.3 + r() * 0.3) * (k > 1 ? 1.25 : 1)})`; x.beginPath(); x.ellipse(X, y, 0.0006, 0.0006 + 0.0007 * r() * k, (r() - 0.5) * 0.8, 0, TAU); x.fill(); }
   }
-  return { STYLES, grow, stubble };
+  return { built, STYLES, grow, stubble };
 })();

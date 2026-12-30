@@ -1,17 +1,6 @@
 // Match music that builds with the rally, and My players (saved looks). Nothing here touches timing, difficulty, the hit meter or hitboxes.
 // Each block stands alone: delete one and the rest still work. Load after main.js.
 
-// Match music that builds. Muffled and low between points, it opens up as a rally gets longer, then settles when the point ends.
-{
-  const A = RL.audio, rally = A.rally;
-  A.heat = 0;
-  A.rally = function (on) {
-    const was = this.track; rally.call(this, on); const t = this.track;
-    if (t && t !== was) { const c = this.ctx; t.tone = c.createBiquadFilter(); t.tone.type = 'lowpass'; t.tone.Q.value = 0.4; t.tone.frequency.value = 900; t.lift = c.createGain(); t.lift.gain.value = 0.8; t.gain.disconnect(); t.gain.connect(t.tone).connect(t.lift).connect(this.out); t.heat = -1; }
-    if (t && Math.abs(t.heat - this.heat) > 0.01) { const now = this.ctx.currentTime, slow = this.heat < t.heat ? 0.5 : 0.3; t.heat = this.heat; t.tone.frequency.setTargetAtTime(900 * 16 ** this.heat, now, slow); t.lift.gain.setTargetAtTime(0.8 + 0.25 * this.heat, now, slow); }
-  };
-}
-
 // Keeps the music in step with the rally.
 { const P = Object.getPrototypeOf(RL.games.duel.prototype), draw = P.draw; P.draw = function () { draw.call(this); RL.audio.heat = this.phase === 'dead' || this.phase === 'wait' ? 0 : clamp((this.rally - 2) / 12); }; }
 

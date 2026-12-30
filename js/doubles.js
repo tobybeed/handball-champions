@@ -91,7 +91,7 @@ RL.games.duoLocal = class extends Doubles {
 // so nobody's timing ever waits for the internet. The person who started the match also runs any computer players.
 // Every hit and every point has the next number in one shared list. Everyone passes on the last few they know, so a message lost between two people still gets there.
 // If somebody leaves, freezes or loses their connection, a computer player takes their place. If it was the person who started it, the next person takes over that job.
-const WHY = ['Full!', 'Out!', 'Double!', 'Missed it!', 'Roller!', 'Too far!'], idle = { x: 0, z: 0, m: 0 };
+const WHY = ['Full!', 'Out!', 'Bounced twice!', 'Missed it!', 'Roller!', 'Too far!'], idle = { x: 0, z: 0, m: 0 };
 const nums = (a, n) => Array.isArray(a) && a.length === n && a.every((v) => Number.isFinite(v) && Math.abs(v) < 200), slot = (v) => Number.isInteger(v) && v >= 0 && v < 4;
 RL.games.duoNet = class extends Doubles {
   static info = { name: '2v2 online', play: '2v2', net: true, two: true, aka: '', a: 'Hit', b: '', c: 'Slog', off: 'Step off', length: 'First to 11', how: [] };
@@ -156,7 +156,7 @@ RL.games.duoNet = class extends Doubles {
       this.sq.forEach((k) => k.end('carry')); f.end('ready'); const from = b.view.clone(); b.holder = null; b.place(at.x, at.y, at.z); b.off = from.sub(b.pos); this.answering = true; this.hit(f, h, C.x + lx * g, C.z + lz * g, name); this.answering = false;
       this.rally = clamp(rally | 0, 1, 9999); this.recv = to; b.vel.set(vx * g, vy, vz * g); b.pace = clamp(pace, 0.4, 4); const L = { x: C.x + lx * g, z: C.z + lz * g, ux: ux * g, uz: uz * g }; this.land = { ...L, tHit: clamp(tHit, 0.1, 5), rise: clamp(rise, 0.02, 2), at: this.t, sx: L.x + L.ux * run, sz: L.z + L.uz * run };
       this.slogs = name === 'slog' ? Math.min(5, (this.slogs || 0) + 1) : Math.max(0, (this.slogs || 0) - 0.7); this.sq.forEach((k, i) => { k.plan = i === to && !this.seatOf(k) ? this.think(k, i) : null; }); if (to >= 0 && !this.own(to)) this.ease(RL.net.rtt / 2);
-      if (tone === 2) RL.ui.float('Mistimed', at); else if (name === 'slog') RL.ui.float('SLOG!', at, 'gold huge');
+      if (tone === 2) RL.ui.float('Mistimed', at); else if (name === 'slog') RL.ui.float('Slog!', at, 'gold');
     }
   }
   // Let the ball take a touch longer here, to cover the time the next message needs to arrive.

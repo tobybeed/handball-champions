@@ -1,9 +1,9 @@
 // Handball (downball / four square).
-// The ball must bounce in your own square first, then in someone else's. Miss it, double it or hit it full and you're Dunce.
+// The ball must bounce in your own square first, then in someone else's. Miss it, let it bounce twice or hit it full and you're Dunce.
 RL.games.handball = class extends Game {
   static info = {
     name: 'Handball', aka: 'Also called downball or four square', spot: { x: -16, z: 5.6 },
-    how: ['Run to the ball after it bounces in your square.', 'Watch the meter above you and press Hit in the green. Hold a direction to aim. It’s green or miss: outside it the ball goes full and you’re out. The green shrinks on harder levels.', 'Slog is a rocket that’s nearly impossible to return, but only if you stop the meter in the small gold block.'],
+    how: ['Run to the ball after it bounces in your square.', 'Watch the meter above you and press Hit in the green. Hold a direction to aim. It’s green or miss: outside it the ball goes full and you’re out. The green shrinks on harder levels.', 'Slog is a rocket, but only if you stop the meter in the small gold block.'],
     rule: 'Your hit has to bounce in your own square first. Climb from Dunce to King. No clock: play as long as you like, then step off.', a: 'Hit', b: '', c: 'Slog', length: 'Until you step off',
   };
   constructor() {
@@ -23,10 +23,11 @@ RL.games.handball = class extends Game {
     // A couple of kids waiting on the line, watching
     this.crowd = [[-4.6, 1.6, 1], [4.7, -0.8, 0], [4.9, 1.2, 0]].map(([x, z]) => { const k = this.kid({ x: this.C.x + x, z: this.C.z + z }); k.look = this.b.view; k.face = { x: this.C.x, z: this.C.z }; return k; });
   }
-  // Whether two squares are on the same side. On your own, only your square is yours. In doubles your teammate's is too.
+  // Whether two squares are on the same side. On your own, only your square is yours. In 2v2 your teammate's is too.
   mates(a, b) { return a === b; }
   // Four square, where nobody has a side of their own.
   get open() { return this.sq.length > 2; }
+  proud = 0.45; // how often winners of a point pump a fist
   wideBy = 2.1; // how far past the middle of a square a wild shot goes
   serving() { return 0; }
   serveAt() { const r = this.pickSquare(0), c = this.centre(r); return { x: c.x + rand(-0.6, 0.6), z: c.z + rand(-0.6, 0.6) }; }
@@ -58,7 +59,7 @@ RL.games.handball = class extends Game {
     if (holder === me) this.after(0.7, () => { me.end('carry'); me.act('throw'); this.after(0.14, () => { b.holder = null; b.place(b.view.x, b.view.y, b.view.z); b.lobTo(heir.post.x, 0.75, heir.post.z, 0.6); RL.audio.whoosh(0.6); this.after(0.6, () => { b.hold(heir); heir.act('carry'); RL.audio.slap(0.4); }); }); });
   }
   newRally(wait = 1.5) {
-    this.phase = 'wait'; this.rally = 0; this.b.fire = false; this.seats.forEach((q) => (q.armed = 0)); this.sq.forEach((k) => { k.plan = null; });
+    this.phase = 'wait'; this.rally = this.duel = 0; this.slog = this.b.fire = false; this.seats.forEach((q) => (q.armed = 0)); this.sq.forEach((k) => { k.plan = null; });
     this.after(wait, () => { this.phase = 'serve'; this.serveT = 0; const k = this.sq[this.serving()]; this.b.hold(k); k.ballHand = 0; k.act('carry'); if (this.seatOf(k)) RL.ui.tip(this.serveTip(k)); });
   }
   serveTip() { return 'Your serve! Aim and press Hit'; }
@@ -79,11 +80,13 @@ RL.games.handball = class extends Game {
     if (!best) { const h = this.centre(r); p.x = lerp(p.x, h.x, 0.5); p.z = lerp(p.z, h.z, 0.5); best = solve(tx, tz) || { vy: base, t1: 0.2, t2: 0.6, vh: 3, up: 3, ux: 0, uz: 0 }; }
     tx = best.x ?? tx; tz = best.z ?? tz; const { ux, uz } = best;
     b.holder = null; b.rolling = false; b.launch(ux * best.vh, best.vy, uz * best.vh);
-    b.pace = this.tempo() * this.quick; if (kind === 'slog') b.pace = Math.max(1.75 * this.quick, b.pace * 1.5); this.slog = kind === 'slog';
+    const P = RL.levels.power, met = this.rally > 0 && this.slog; this.slog = kind === 'slog'; b.pace = this.tempo() * this.quick;
+    // Only a slog can answer a slog with more speed. A normal hit takes the sting out of it, so whoever slogged gets a slower ball back.
+    if (this.slog) { this.duel = met ? Math.min(P.most, this.duel + 1) : 0; b.pace = Math.max(1.75 * this.quick, b.pace * 1.5) * (1 + P.build * this.duel); } else { this.duel = 0; if (met) b.pace *= P.block; }
     // Where the ball will be easiest to hit after it lands: used by the other kids and by the player's footwork.
     const up2 = Math.sqrt(best.up ** 2) * b.e, ta = up2 / b.g; this.land = { x: tx, z: tz, ux, uz, tHit: (best.t1 + best.t2 + ta) / b.pace, rise: ta / b.pace, at: this.t, sx: tx + ux * (best.vh * ta + 0.5), sz: tz + uz * (best.vh * ta + 0.5) };
     this.phase = 'own'; this.hitter = r; this.rally++; kid.act('hit', false); kid.reach(p.x, p.y, p.z); kid.hitT = 0.09; kid.hitAt = p.clone();
-    b.fire = this.slog; if (this.slog) { RL.fx.spark(p.x, p.y, p.z, 26, '#ffc52e'); RL.audio.crack(); RL.audio.boot(); RL.cam.shake(0.45); } else RL.fx.spark(p.x, p.y, p.z, 4, '#fff');
+    b.fire = this.slog; if (this.slog) { RL.fx.spark(p.x, p.y, p.z, 14, '#ffc52e'); RL.audio.crack(); RL.audio.boot(); RL.cam.shake(0.18); } else RL.fx.spark(p.x, p.y, p.z, 4, '#fff');
     RL.audio.slap(0.75); kid.mouthGoal = 0.6; this.after(0.3, () => (kid.mouthGoal = 0.15));
     this.recv = this.rankAt(tx, tz, 0.05); this.sq.forEach((k, i) => { k.plan = i === this.recv && !this.seatOf(k) ? this.think(k, i) : null; }); this.seats.forEach((q) => (q.armed = 0));
   }
@@ -92,7 +95,7 @@ RL.games.handball = class extends Game {
     if (this.rally === 1) return { slip: null, delay: 0, off: 0, sure: true }; // nobody ever wins a point straight off a serve
     // A clean slog beats almost everyone. Only a kid already standing where it ends up has a real chance.
     if (this.slog) { // From World Class up they start to read it, and slogging every ball teaches them to wait for it.
-      this.hot = false; const L = RL.levels.at, near = dist2(k.pos, { x: this.land.sx, z: this.land.sz }) < 0.6, beat = [1, 0.99, 0.98, 0.97, 0.92, this.open ? 0.7 : 0.8, this.open ? 0.4 : 0.5][L] - Math.max(0, (this.slogs || 0) - 1) * [0, 0.01, 0.03, 0.05, 0.09, 0.13, 0.15][L];
+      this.hot = false; const L = RL.levels.at, near = dist2(k.pos, { x: this.land.sx, z: this.land.sz }) < 0.6, beat = [1, 0.97, 0.92, 0.82, 0.72, 0.54, 0.22][L] - Math.max(0, (this.slogs || 0) - 1) * [0, 0.01, 0.03, 0.05, 0.09, 0.13, 0.15][L];
       return { slip: Math.random() < clamp(near ? beat * 0.45 : beat, 0.12, 1) ? 'late' : null, delay: 0, off: 1.1 };
     }
     const far = Math.max(0, dist2(k.pos, { x: this.land.sx, z: this.land.sz }) - 1.6) * 0.07, p = clamp(this.slipRate(i) + (this.b.pace / this.quick - 0.98) * RL.mix('react', 0.3, 0.11, 0.04) + far * RL.mix('mark', 1.8, 0.8, 0.25) + (this.hot ? RL.mix('react', 0.32, 0.13, 0.05) : 0), 0, 0.72) * RL.levels.slip[RL.levels.at]; this.hot = false;
@@ -110,24 +113,25 @@ RL.games.handball = class extends Game {
   full(c) { const b = this.b, T = 0.62; b.pace = Math.min(b.pace, 1.1); b.vel.set((c.x - b.pos.x) / T, 2.2, (c.z - b.pos.z) / T); }
   // Green or miss, from the first press only (no mashing). The width depends on the level and the shot. A ball that dies quickly
   // has no time for a late swing, so there the green sits a little earlier instead of promising time you don't have.
-  windows() { const L = RL.levels, late = Math.min(0.2, this.land.rise * 0.75), win = (w, cap = late) => { const b = Math.min(w, cap); return [w * 2 - b, b]; }; return (this.land.win ||= { hit: win(L.hit[L.at]), slog: win(L.slog[L.at], late * 0.6) }); }
+  windows() { const L = RL.levels, late = Math.min(0.2, this.land.rise * 0.75), win = (w, cap = late) => { const b = Math.min(w, cap); return [w * 2 - b, b]; }; return (this.land.win ||= { hit: win(L.hit[L.at]), slog: win(L.slog[L.at], late * L.power.late) }); }
   green(e, slog) { const [a, b] = this.windows()[slog ? 'slog' : 'hit']; return e >= -a && e <= b; }
   bounce(x, z) {
     if (this.b.fire) { RL.fx.dust(x, z, 9, 1); RL.cam.shake(0.18); }
     if (this.phase === 'own') { const r = this.rankAt(x, z); if (this.mates(r, this.hitter)) this.phase = 'travel'; else this.out(this.hitter, r >= 0 ? 'Full!' : 'Out!', x, z); }
     else if (this.phase === 'travel') {
-      const r = this.rankAt(x, z); if (r < 0) return this.out(this.hitter, 'Out!', x, z); if (this.mates(r, this.hitter)) return this.out(r, 'Double!', x, z);
+      const r = this.rankAt(x, z); if (r < 0) return this.out(this.hitter, 'Out!', x, z); if (this.mates(r, this.hitter)) return this.out(r, 'Bounced twice!', x, z);
       const to = this.recv >= 0 && this.mates(this.recv, r) ? this.recv : r; this.phase = 'play'; this.recv = to; this.landT = this.t; if (!this.seatOf(this.sq[to]) && !this.sq[to].plan) this.sq[to].plan = this.think(this.sq[to], to);
-    } else if (this.phase === 'play') this.out(this.recv, this.rankAt(x, z) === this.recv ? 'Double!' : 'Missed it!', x, z);
+    } else if (this.phase === 'play') this.out(this.recv, 'Missed it!', x, z);
   }
   out(r, why, x, z) {
     this.phase = 'dead'; const k = this.sq[r], mine = this.mates(r, this.myRank()), was = this.myRank(); const sw = this.seatOf(k)?.swung; if (sw?.tone === 'crisp' && !sw.gone) why = 'Too far!'; // your timing was fine, you just couldn't get there
-    const sad = mine && (!this.two || this.coop); RL.ui.call(why, sad ? 'bad' : 'good', this.outText(k, mine)); RL.slow(0.35, 0.5); RL.cam.shake(0.3); RL.fx.dust(x, z, 8, 1); k.act('sad'); this.after(1.2, () => (k.mouthGoal = 0.15));
-    if (sad) RL.audio.sad(); else { RL.audio.cheer(0.6); this.crowd.forEach((c) => Math.random() < 0.3 && c.act('nod')); } if (Math.random() < 0.45) this.sq.filter((q, i) => !this.mates(i, r)).forEach((q) => q.act('fist'));
+    const sad = mine && (!this.two || this.coop); this.announce(r, why, sad, this.outText(k, mine)); RL.slow(0.35, 0.5); RL.cam.shake(0.3); RL.fx.dust(x, z, 8, 1); k.act('sad'); this.after(1.2, () => (k.mouthGoal = 0.15));
+    if (sad) RL.audio.sad(); else { RL.audio.cheer(0.6); this.crowd.forEach((c) => Math.random() < 0.3 && c.act('nod')); } if (Math.random() < this.proud) this.sq.filter((q, i) => !this.mates(i, r)).forEach((q) => q.act('fist'));
     this.after(0.95, () => {
       this.b.live = false; this.b.rolling = false; this.point(r, mine, was);
     });
   }
+  announce(r, why, sad, sub) { RL.ui.call(why, sad ? 'bad' : 'good', sub); }
   // Whoever is out goes to Dunce and everyone below moves up.
   point(r, mine, was) {
       const k = this.sq[r]; if (r < 3) { this.sq.splice(r, 1); this.sq.push(k); }
@@ -138,13 +142,13 @@ RL.games.handball = class extends Game {
   update(dt) {
     const b = this.b; this.sq.forEach((k) => { k.look = b.view; k.hitT = Math.max(0, (k.hitT || 0) - dt); if (k.hitT > 0) k.reach(k.hitAt.x, k.hitAt.y, k.hitAt.z); });
     if (this.phase === 'wait' || this.phase === 'dead') {
-      this.seats.forEach((q) => q.inp.clear());
+      if (this.phase === 'dead') this.seats.forEach((q) => q.inp.clear()); // a press just before your serve still counts
       this.sq.forEach((k, i) => { if (this.phase === 'dead') return k.stop(); const h = this.home(i); k.go(h.x, h.z, 4.6); k.face = Math.hypot(h.x - k.pos.x, h.z - k.pos.z) < 0.5 ? this.C : null; }); return;
     }
     if (this.phase === 'serve') {
       this.serveT += dt; const si = this.serving(), k = this.sq[si], q0 = this.seatOf(k); k.stop(); k.face = this.C; this.sq.forEach((q, i) => { if (i !== si && !this.seatOf(q)) { const h = this.home(i); q.go(h.x, h.z); q.face = this.C; } });
       this.seats.forEach((q) => q !== q0 && this.run(q)); let shot = null;
-      if (q0) { if (q0.inp.consume('a') || this.serveT > 5) shot = this.aimAt(si, 0.6, q0.inp.world()); }
+      if (q0) { const a = q0.inp.consume('a'), c = q0.inp.consume('c'); if (a || c || this.serveT > 5) shot = this.aimAt(si, 0.6, q0.inp.world()); }
       else if (this.serveT > 0.75) shot = this.serveAt();
       if (shot) { k.end('carry'); b.place(b.view.x, Math.max(0.6, b.view.y), b.view.z); this.hit(k, si, shot.x, shot.z); } return;
     }
@@ -178,7 +182,7 @@ RL.games.handball = class extends Game {
         const s = q.inp.world(), e = q.armT - ideal, slog = q.armed === 2, good = this.green(e, slog), at = { x: b.pos.x, y: b.pos.y, z: b.pos.z }; me.end('ready'); if (q.swung) q.swung.gone = this.t + 0.45;
         if (!good) { const a = this.aimAt(my, 0.3, s); this.hit(me, my, a.x, a.z); this.full(this.centre(a.r)); RL.ui.float(e < 0 ? 'Too early' : 'Too late', at); return; }
         const kind = slog ? 'slog' : 'normal', a = slog ? this.slogAt(my, s) : this.aimAt(my, 0.65, s);
-        if (kind === 'slog') { RL.ui.float('SLOG!', at, 'gold huge'); RL.hitstop(0.1); RL.cam.kick(3.6); }
+        if (kind === 'slog') { RL.ui.float('Slog!', at, 'gold'); RL.hitstop(0.045); RL.cam.kick(1.6); }
         else { RL.ui.float('Green!', at, 'green'); RL.hitstop(0.03); RL.cam.kick(1.2); RL.fx.spark(at.x, at.y, at.z, 10); this.hot = Math.random() < 0.6; }
         this.slogs = kind === 'slog' ? Math.min(5, (this.slogs || 0) + 1) : Math.max(0, (this.slogs || 0) - 0.7); this.hit(me, my, a.x, a.z, kind); if (!slog) { b.pace *= 1.05; if (this.two) { this.land.tHit /= 1.05; this.land.rise /= 1.05; } }
       }
@@ -190,7 +194,7 @@ RL.games.handball = class extends Game {
     if (!slip && Math.random() < this.cunning()) { const t = this.sq[r].pos, far = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => ({ x: c.x + a * cx, z: c.z + b * cz })).sort((a, b) => dist2(b, t) - dist2(a, t))[Math.random() < 0.7 ? 0 : 1]; x = far.x + rand(-0.2, 0.2); z = far.z + rand(-0.2, 0.2); }
     if (slip === 'wide') { const dx = c.x - h.x, dz = c.z - h.z, l = Math.hypot(dx, dz); x += (dx / l) * this.wideBy; z += (dz / l) * this.wideBy; }
     // From World Class up they can slog too.
-    if (!slip && this.rally > 2 && Math.random() < [0, 0, 0, 0, 0.05, 0.1, 0.16][RL.levels.at]) { RL.ui.float('SLOG!', this.b.pos, 'gold huge'); return this.hit(k, i, x, z, 'slog'); }
+    if (!slip && this.rally > 2 && Math.random() < [0, 0, 0, 0, 0.05, 0.1, 0.16][RL.levels.at]) { RL.ui.float('Slog!', this.b.pos, 'gold'); return this.hit(k, i, x, z, 'slog'); }
     this.hit(k, i, x, z);
     if (slip === 'full') this.full(c);
   }

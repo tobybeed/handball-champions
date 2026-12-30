@@ -99,7 +99,8 @@ class Seat {
 }
 const GAME_KEYS = /^(Arrow|Space|Key[WASDJKG]|Shift|Enter|NumpadEnter|Slash|Period|Comma)/;
 addEventListener('keydown', (e) => {
-  Input.use('keys'); if (e.target instanceof HTMLInputElement) return; // typing your name
+  // Typing a name or a code. On a phone that is the keyboard on the screen, which must not put the touch buttons away.
+  if (e.target instanceof HTMLInputElement) { if (!RL.phone) Input.use('keys'); return; } Input.use('keys');
   if (GAME_KEYS.test(e.code) && RL.playing) e.preventDefault();
   if (e.repeat) return;
   RL.audio.wake();

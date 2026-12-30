@@ -8,7 +8,9 @@ RL.levels = {
   fc: { att: [0.1, 0.2, 0.4, 0.5, 0.75, 0.9, 1], def: [0.1, 0.2, 0.4, 0.5, 0.75, 0.9, 0.9], react: [0.2, 0.4, 0.5, 0.7, 0.8, 0.9, 1], mark: [0.15, 0.3, 0.5, 0.6, 0.8, 0.9, 1] },
   beyond: 1.6,
   // Handball only. Half the width of the meter's green, in seconds: it shrinks from hard to miss to a sliver. Then how much faster the ball is.
-  hit: [0.21, 0.163, 0.133, 0.116, 0.0855, 0.0732, 0.069], slog: [0.115, 0.09, 0.073, 0.062, 0.044, 0.0368, 0.032],
+  hit: [0.21, 0.163, 0.133, 0.116, 0.0855, 0.0732, 0.069], slog: [0.126, 0.103, 0.088, 0.081, 0.065, 0.057, 0.055],
+  // Slogs. block: speed kept when a normal hit answers one. build: extra speed each time a slog is answered with a slog, up to `most` times.
+  power: { block: 0.78, build: 0.07, most: 4, late: 0.85 },
   // How often they slip up, compared with what the table gives. Tuned with tests/balance.mjs so each level is one even step harder than the last.
   slip: [0.5, 0.35, 0.35, 0.45, 0.61, 0.79, 2.3],
   quick: [1.05, 1.08, 1.11, 1.15, 1.19, 1.24, 1.29],

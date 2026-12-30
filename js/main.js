@@ -123,6 +123,17 @@ RL.ui = {
     const e = this.els.call; e.innerHTML = ''; const b = document.createElement('b'); b.textContent = text; e.append(b); if (sub) { const s = document.createElement('span'); s.textContent = sub; e.append(s); } e.className = kind; e.getAnimations().forEach((a) => a.cancel());
     e.animate(RL.reduced ? [{ opacity: 1 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }] : [{ opacity: 0, transform: 'scale(.5) rotate(-4deg)' }, { opacity: 1, transform: 'scale(1.1) rotate(-2deg)', offset: 0.1 }, { opacity: 1, transform: 'scale(1) rotate(-2deg)', offset: 0.17 }, { opacity: 1, transform: 'scale(1) rotate(-2deg)', offset: 0.82 }, { opacity: 0, transform: 'translateY(-18px) scale(.96) rotate(-2deg)' }], { duration: 1500, easing: 'ease-out', fill: 'both' });
   },
+  // After every point: a banner in the winner's colour that slides in from their side, with their new score.
+  pointTo({ text, why, sad, near, col, score }) {
+    const e = this.els.call, add = (to, tag, cls, t) => { const q = document.createElement(tag); q.className = cls; q.textContent = t; to.append(q); return q; }; e.getAnimations({ subtree: true }).forEach((a) => a.cancel()); e.innerHTML = ''; e.className = `point${sad ? ' lost' : ''}`; e.style.setProperty('--who', col);
+    const bar = add(e, 'div', 'who', ''), s = (add(bar, 'b', '', text), add(bar, 'em', '', '')), n = score.map((v, i) => { if (i) add(s, 'i', '', ':'); return add(s, 'u', '', v); })[near ? 0 : 1]; n.classList.add('up'); add(e, 'span', '', why);
+    const time = { duration: 2000, easing: 'ease-out', fill: 'both' }, y = near ? 90 : -90; if (RL.reduced) return void e.animate([{ opacity: 1 }, { opacity: 1, offset: 0.88 }, { opacity: 0 }], time);
+    e.animate([{ opacity: 0, transform: `translateY(${y}px)` }, { opacity: 1, transform: 'none', offset: 0.13 }, { opacity: 1, transform: 'none', offset: 0.86 }, { opacity: 0, transform: `translateY(${y / 3}px)` }], time);
+    bar.animate([{ clipPath: 'inset(-20px 50% -20px 50%)' }, { clipPath: 'inset(-20px -30px -20px -30px)' }], { duration: 380, delay: 60, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
+    n.animate([{ transform: 'translateY(60%) scale(.4)', opacity: 0 }, { transform: 'scale(1.55)', opacity: 1, offset: 0.55 }, { transform: 'none' }], { duration: 520, delay: 360, easing: 'ease-out', fill: 'both' });
+  },
+  // The score in the corner jumps in the colour of whoever just scored.
+  scored(col) { if (!RL.reduced) this.els.score.animate([{ transform: 'none' }, { transform: 'scale(1.35)', color: col, offset: 0.25 }, { transform: 'none' }], { duration: 650, easing: 'ease-out' }); },
   tip(text) { const e = this.els.tip; e.textContent = text; e.getAnimations().forEach((a) => a.cancel()); e.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none', offset: 0.08 }, { opacity: 1, offset: 0.88 }, { opacity: 0 }], { duration: 2600, fill: 'both' }); },
   screen(p, up = 0) { const v = this._v || (this._v = new THREE.Vector3()); v.set(p.x, (p.y || 0) + up, p.z).project(RL.camera); return { x: (v.x * 0.5 + 0.5) * RL.w, y: (-v.y * 0.5 + 0.5) * RL.h, on: v.z < 1 }; },
   float(text, p, cls = '') { const s = this.screen(p, 1.7), e = document.createElement('div'); e.textContent = text; e.className = cls; e.style.left = `${clamp(s.x, 60, RL.w - 60)}px`; e.style.top = `${clamp(s.y, 90, RL.h - 60)}px`; this.els.floats.append(e); e.animate([{ opacity: 0, transform: 'translate(-50%,0) scale(.6)' }, { opacity: 1, transform: 'translate(-50%,-14px) scale(1.12)', offset: 0.15 }, { opacity: 1, transform: 'translate(-50%,-30px) scale(1)', offset: 0.65 }, { opacity: 0, transform: 'translate(-50%,-58px) scale(1)' }], { duration: 1100, easing: 'ease-out' }).onfinish = () => e.remove(); },
@@ -164,9 +175,9 @@ RL.ui = {
     const cls = `meter ${m.idle ? 'idle' : ''} ${m.tone ? (m.slog ? 'did-slog' : 'did-hit') : ''} ${m.tone || ''}`; if (M.cls !== cls) el.className = M.cls = cls; if (M.col !== m.col && m.col) { M.col = m.col; el.style.setProperty('--acc', m.col); }
     const f = clamp((m.e + METER.from) / METER.span), d = track.getPointAtLength(f * len); tail.forEach((e, i) => { const b = f * 100 - i * 1.6, a = Math.max(0, b - 1.65); e.style.strokeDasharray = b > 0 ? `0 ${a} ${b - a} 300` : '0 300'; }); const a = track.getPointAtLength(Math.max(0, f * len - 1)), b = track.getPointAtLength(Math.min(len, f * len + 1)), l = Math.hypot(b.x - a.x, b.y - a.y) || 1, nx = (-(b.y - a.y) / l) * 18, ny = ((b.x - a.x) / l) * 18; mark.setAttribute('d', `M${(d.x - nx).toFixed(2)} ${(d.y - ny).toFixed(2)}L${(d.x + nx).toFixed(2)} ${(d.y + ny).toFixed(2)}`); // square to the track, so its edges line up with the colours' // a comet: a bright head with a tail that narrows and fades
   },
-  // Size is fixed by the player's square. Near the right edge of a narrow screen it slides up over your head instead of jumping to the other side.
+  // Size depends only on the screen, never on the level or where the camera has got to. Near the right edge of a narrow screen it slides up over your head instead of jumping to the other side.
   pin(M, k, home) {
-    const spot = (q) => { const h = this.screen({ x: q.x, y: 0, z: q.z }, 1.5), f = this.screen({ x: q.x, y: 0, z: q.z }); return { x: h.x, y: h.y, tall: Math.abs(f.y - h.y) }; }, base = spot(home).tall, head = spot(k), h = clamp(base * 1.6, 190, Math.min(310, RL.h * 0.42)), w = h * 0.52, fresh = !M.cls || M.cls === 'meter off';
+    const spot = (q) => { const h = this.screen({ x: q.x, y: 0, z: q.z }, 1.5), f = this.screen({ x: q.x, y: 0, z: q.z }); return { x: h.x, y: h.y, tall: Math.abs(f.y - h.y) }; }, base = spot(home).tall, head = spot(k), h = clamp(Math.min(RL.h, RL.w / 1.35) * (RL.current.duo ? 0.237 : 0.28), 190, 310), w = h * 0.52, fresh = !M.cls || M.cls === 'meter off';
     if (M.h !== h) { M.h = h; M.el.style.height = `${h}px`; }
     const want = head.x + base * 0.42 + 10, x = clamp(want, 6, RL.w - w - 6), over = clamp((want - x) / (base * 0.42 + 10)), y = clamp(head.y + base * 0.4 * (1 - over) - over * 14 - h, 74, RL.h - h - 80), dt = Input.frameDt || 0.016;
     if (fresh) { M.x = x; M.y = y; } else { M.x = damp(M.x, x, 70, dt); M.y = damp(M.y, y, 70, dt); }
@@ -198,12 +209,19 @@ RL.ui = {
   },
   touch() {
     const zone = $('stick'), nub = $('nub'); let id = null, ox = 0, oy = 0; const R = 52;
-    const mark = () => { Input.use('touch'); };
-    addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') mark(); else Input.use('keys'); RL.audio.wake(); }, true); addEventListener('pointerup', () => RL.audio.wake(), true); // iPhones only let sound start when a finger lifts
+    // A press anywhere on or near a button goes to the closest one, so a thumb that lands a bit off still counts and can't set off both.
+    const acts = $('acts'), keys = [['a', this.els.btnA], ['b', this.els.btnB], ['c', this.els.btnC]], on = new Map(), NEAR = 30;
+    const press = (e) => { if (on.has(e.pointerId)) return; let best = null, bd = NEAR; for (const [k, el] of keys) { if (el.classList.contains('none')) continue; const r = el.getBoundingClientRect(), d = Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) - r.width / 2; if (d < bd) { bd = d; best = [k, el]; } } if (!best) return; e.preventDefault(); const [k, el] = best; on.set(e.pointerId, best); Input.tap[k] = true; Input.press(k); el.classList.add('down'); try { acts.setPointerCapture(e.pointerId); } catch {} };
+    const lift = (e) => { const q = on.get(e.pointerId); if (!q) return; on.delete(e.pointerId); if ([...on.values()].some((o) => o[0] === q[0])) return; Input.tap[q[0]] = false; q[1].classList.remove('down'); };
+    acts.addEventListener('pointerdown', press); ['pointerup', 'pointercancel'].forEach((n) => addEventListener(n, lift, true));
+    $('pad').addEventListener('touchstart', (e) => e.preventDefault(), { passive: false }); // stops an iPhone treating quick taps and long presses as zooming or selecting
+    // The first touch after a controller or keyboard brings the touch buttons back, and counts as a press too.
+    addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') Input.use('keys'); else { const back = Input.device !== 'touch'; Input.use('touch'); if (back && RL.playing && !e.target.closest?.('button')) press(e); } RL.audio.wake(); }, true); addEventListener('pointerup', () => RL.audio.wake(), true); // iPhones only let sound start when a finger lifts
     zone.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; id = e.pointerId; ox = e.clientX; oy = e.clientY; zone.setPointerCapture(id); nub.style.opacity = 1; nub.style.left = `${ox}px`; nub.style.top = `${oy}px`; nub.firstElementChild.style.transform = 'none'; e.preventDefault(); });
     zone.addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; let dx = e.clientX - ox, dy = e.clientY - oy; const d = Math.hypot(dx, dy); if (d > R) { ox += dx * (1 - R / d); oy += dy * (1 - R / d); dx *= R / d; dy *= R / d; nub.style.left = `${ox}px`; nub.style.top = `${oy}px`; } nub.firstElementChild.style.transform = `translate(${dx}px,${dy}px)`; const m = Math.min(1, d / R); Input.stick = m < 0.16 ? { x: 0, y: 0 } : { x: dx / R, y: -dy / R }; });
     const up = (e) => { if (e.pointerId !== id) return; id = null; Input.stick = { x: 0, y: 0 }; nub.style.opacity = 0; }; zone.addEventListener('pointerup', up); zone.addEventListener('pointercancel', up);
-    [['a', this.els.btnA], ['b', this.els.btnB], ['c', this.els.btnC]].forEach(([k, el]) => { el.addEventListener('pointerdown', (e) => { e.preventDefault(); Input.tap[k] = true; Input.press(k); el.setPointerCapture(e.pointerId); }); ['pointerup', 'pointercancel'].forEach((n) => el.addEventListener(n, () => (Input.tap[k] = false))); });
+    // An iPhone slides the page up for its keyboard and can leave it there, so taps land beside the buttons. Put it back.
+    if (RL.phone) addEventListener('focusout', () => setTimeout(() => { if (!(document.activeElement instanceof HTMLInputElement)) scrollTo(0, 0); }, 60));
   },
 };
 

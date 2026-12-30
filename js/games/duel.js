@@ -25,10 +25,14 @@ class Duel extends RL.games.handball {
     b.blaze = null; b.shadow.material.blending = THREE.AdditiveBlending; b.trail.forEach((t, i) => { t.m.material.blending = THREE.AdditiveBlending; t.m.material.opacity = 0.75 * (1 - i / 12); }); this.shine(this.me, 1);
   }
   shine(k, power, tone = k.glow) { const c = new THREE.Color(tone), b = this.b; RL.neon.ballC.value.copy(c).multiplyScalar(1.5 + power); b.seam.color.copy(c).multiplyScalar(1.6); b.shadow.material.color.copy(c); b.trail.forEach((t) => t.m.material.color.copy(c).multiplyScalar(power)); RL.fx.tone = tone; }
-  hit(k, r, x, z, kind) { const slog = kind === 'slog', tone = slog ? '#ffb300' : k.glow; this.shine(k, slog ? 2.6 : 1.1, tone); RL.audio.spot(k.pos.x, k.pos.z); super.hit(k, r, x, z, kind); RL.audio.here(); if (this.seatOf(k) && this.rally > 1) RL.audio.good(this.rally); const p = this.b.pos; RL.world.ripple(p.x, p.z, tone, slog ? 2.4 : 0.7); if (slog) RL.post.flash(tone, 0.9); }
+  hit(k, r, x, z, kind) { const slog = kind === 'slog', tone = slog ? '#ffb300' : k.glow; this.shine(k, slog ? 2 : 1.1, tone); RL.audio.spot(k.pos.x, k.pos.z); super.hit(k, r, x, z, kind); RL.audio.here(); if (this.seatOf(k) && this.rally > 1) RL.audio.good(this.rally); const p = this.b.pos; RL.world.ripple(p.x, p.z, tone, slog ? 1.5 : 0.7); if (slog) RL.post.flash(tone, 0.3); }
   bounce(x, z) { RL.world.ripple(x, z, RL.fx.tone || '#fff', this.slog ? 2 : 1.1); RL.audio.spot(x, z); super.bounce(x, z); RL.audio.here(); }
   full(c) { RL.audio.miss(); super.full(c); }
   out(r, ...a) { const w = this.sq[this.across(r)]; super.out(r, ...a); RL.world.ripple(w.pos.x, w.pos.z, w.glow, 2.6); }
+  // Who won the point, in their colour, coming from their side of the court. Why they won it goes underneath.
+  proud = 1;
+  won(r) { return this.mates(r, this.sq.length - 1) ? 0 : 1; }
+  announce(r, why, sad, text) { const i = this.won(r), p = [...this.pts]; p[i]++; if (why === 'Missed it!') why = this.sq[r] === this.me ? 'You missed it' : `${this.sq[r].name} missed it`; RL.ui.pointTo({ text, why, sad, near: i === 1, col: this.sq[this.across(r)].glow, score: [p[1], p[0]] }); }
   draw() { super.draw(); RL.neon.ball.value.copy(this.b.view); this.marker.visible = false; const p = this.pts; RL.world.board(this.side(1), this.side(0), [p[1], p[0]], this.phase !== 'wait' && this.rally > 1 ? `Rally ${this.rally}` : this.n?.round || 'First to 11', this.me.glow, this.foe.glow); RL.world.floorU.uWho.value.forEach((v, i) => { const p = this.sq[i]?.view; if (p) v.set(p.x, p.z); else v.set(0, 99); }); }
   dispose() { super.dispose(); RL.neon.ballC.value.set('#000'); RL.neon.ball.value.y = -50; RL.fx.tone = null; RL.world.floorU.uWho.value.forEach((v) => v.set(0, 99)); }
   across(r) { return 1 - r; }
@@ -41,7 +45,8 @@ class Duel extends RL.games.handball {
 
   serving() { return this.srv; }
   serveAt() { const c = this.centre(1); return { x: c.x + rand(-1.1, 1.1), z: c.z + rand(-0.6, 0.6) }; }
-  tempo() { return lerp(RL.mix('react', 0.86, 0.99, 1.06), RL.mix('att', 1.08, 1.42, 1.6), clamp(this.rally / 24)); }
+  // Every hit makes the rally a little quicker, slogs or not. It climbs steadily, then more gently, and stops before it gets silly.
+  tempo() { const r = this.rally; return lerp(RL.mix('react', 0.86, 0.99, 1.06), RL.mix('att', 1.08, 1.42, 1.6), clamp(r / 20)) * (1 + 0.008 * clamp(r - 20, 0, 25)); }
   slipRate() { return Math.max(0, RL.mix('def', 0.24, 0.045, 0.006)); }
   cunning() { return RL.mix('att', 0.1, 0.6, 0.92); }
   corner() { return [1.7, 1.05]; }
@@ -56,7 +61,7 @@ class Duel extends RL.games.handball {
   wonNote(i, a, b) { return `${i ? 'You' : 'They'} won ${a} to ${b}.`; }
   // Whoever wins the point serves the next one.
   point(r, mine) {
-    const w = 1 - r, p = this.pts, me = this.me; p[w]++; this.srv = w; if (!mine) this.points(1, null, 'Point'); this.score = p[1]; const top = Math.max(...p), gap = Math.abs(p[0] - p[1]);
+    const w = 1 - r, p = this.pts, me = this.me; p[w]++; this.srv = w; if (!mine) this.points(1, null, 'Point'); else if (!this.two || this.duo) RL.ui.float('Point +1', this.sq[this.duo ? 1 : 0].view); RL.ui.scored(this.foe && (w ? this.me : this.foe).glow); this.score = p[1]; const top = Math.max(...p), gap = Math.abs(p[0] - p[1]);
     if ((top >= 11 && gap >= 2) || top >= 15) {
       this.phase = 'dead'; const win = p[1] > p[0]; this.notes = [this.wonNote(win ? 1 : 0, Math.max(...p), Math.min(...p))]; this.crowd.forEach((k) => k.act(pick(['nod', 'arms', 'hips'])));
       const party = win || (this.two && !this.coop), star = win ? me : this.foe; RL.ui.call(this.wonText(win ? 1 : 0), party ? 'big' : 'bad', `${p[1]} : ${p[0]}`); RL.audio.cheer(party ? 1 : 0.5); if (party) { RL.audio.big(); RL.fx.confetti(star.pos.x, 1.4, star.pos.z, 60); } const lost = win ? this.foe : me; this.star = star; star.end(); lost.end('fist'); star.stop(); star.look = null; this.after(0.45, () => star.celebrate()); return this.after(3.7, () => this.finish(this.rate()));
@@ -76,8 +81,8 @@ class Duel extends RL.games.handball {
 RL.games.duel = class extends Duel {
   static info = {
     name: 'HANDBALL CHAMPIONS 26', title: 'Training', play: 'Training', aka: 'You against the computer, first to 11', spot: { x: -16, z: 3 }, a: 'Hit', b: '', c: 'Slog', off: 'Step off', length: 'First to 11',
-    how: ['Run to the ball after it bounces in your square, then press Hit when the meter above you is in the green. It’s green or miss, and the green shrinks on harder levels.', 'Hold a direction to place it: left, right, deep or short. Make them run.', 'Slog is a rocket that’s nearly impossible to return, but only if you stop the meter in the small gold block.'],
-    rule: 'Your hit has to bounce in your own square first, then in theirs. Miss it, double it or hit it out and they get the point. Win a point and you serve. First to 11, win by two.',
+    how: ['Run to the ball after it bounces in your square, then press Hit when the meter above you is in the green. It’s green or miss, and the green shrinks on harder levels.', 'Hold a direction to place it: left, right, deep or short. Make them run.', 'Slog is a rocket, but only if you stop the meter in the small gold block. A normal hit back takes the speed off it. Slog a slog and it comes back even faster.'],
+    rule: 'Your hit has to bounce in your own square first, then in theirs. Miss it, let it bounce twice or hit it out and they get the point. Win a point and you serve. First to 11, win by two.',
   };
 };
 // Two people on one computer. Exactly the same game, except that the far side has a person's controls too.

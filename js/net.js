@@ -110,11 +110,11 @@ RL.games.online = class extends RL.games.versus {
     while (this.inbox.length && !this.over && this.phase !== 'leave') {
       const e = this.inbox[0]; if (e.k !== 'bye' && (this.phase === 'dead' || this.phase === 'wait')) return; this.inbox.shift(); const d = e.d, C = this.C;
       if (e.k === 'bye') return this.gone(`${this.foe.name} stepped off`);
-      if (e.k === 'out') { const why = ['Full!', 'Out!', 'Double!', 'Missed it!', 'Roller!', 'Too far!'][d[1]] || 'Out!'; this.pts = [clamp(d[4] | 0, 0, 15), clamp(d[3] | 0, 0, 15)]; this.ruled = true; this.out(d[0] ? 0 : 1, why, this.b.pos.x, this.b.pos.z); this.ruled = false; continue; }
+      if (e.k === 'out') { const why = ['Full!', 'Out!', 'Bounced twice!', 'Missed it!', 'Roller!', 'Too far!'][d[1]] || 'Out!'; this.pts = [clamp(d[4] | 0, 0, 15), clamp(d[3] | 0, 0, 15)]; this.ruled = true; this.out(d[0] ? 0 : 1, why, this.b.pos.x, this.b.pos.z); this.ruled = false; continue; }
       const b = this.b, f = this.foe, [x, y, z, vx, vy, vz, pace, kind, tone, lx, lz, ux, uz, tHit, rise, , rally] = d, name = kind === 2 ? 'slog' : 'normal', at = { x: C.x - x, y: clamp(y, 0.12, 3), z: C.z - z };
       f.end('carry'); f.end('ready'); const from = b.view.clone(); b.holder = null; b.place(at.x, at.y, at.z); b.off = from.sub(b.pos); this.answering = true; this.hit(f, 0, C.x - lx, C.z - lz, name); this.answering = false; this.rally = rally;
       b.vel.set(-vx, vy, -vz); b.pace = clamp(pace, 0.4, 4); this.land = { x: C.x - lx, z: C.z - lz, ux: -ux, uz: -uz, tHit: clamp(tHit, 0.1, 5), rise: clamp(rise, 0.02, 2), at: this.t, sx: C.x - lx - ux * d[15], sz: C.z - lz - uz * d[15] }; this.recv = this.rankAt(this.land.x, this.land.z, 0.05);
-      if (tone === 2) RL.ui.float('Mistimed', at); else if (name === 'slog') { RL.ui.float('SLOG!', at, 'gold huge'); }
+      if (tone === 2) RL.ui.float('Mistimed', at); else if (name === 'slog') { RL.ui.float('Slog!', at, 'gold'); }
     }
   }
   hit(k, r, x, z, kind = 'normal') { super.hit(k, r, x, z, kind); if (!this.answering) this.fresh = kind; }
@@ -126,7 +126,7 @@ RL.games.online = class extends RL.games.versus {
   }
   // Only the person the ball is coming to can call it, so both screens always agree.
   out(r, why, x, z) {
-    if (!this.ruled) { if (this.hitter === 1) return; const sw = this.seats[0].swung; if (r === 1 && sw?.tone === 'crisp' && !sw.gone) why = 'Too far!'; this.tell('out', [r, Math.max(0, ['Full!', 'Out!', 'Double!', 'Missed it!', 'Roller!', 'Too far!'].indexOf(why)), 0, this.pts[0], this.pts[1]]); }
+    if (!this.ruled) { if (this.hitter === 1) return; const sw = this.seats[0].swung; if (r === 1 && sw?.tone === 'crisp' && !sw.gone) why = 'Too far!'; this.tell('out', [r, Math.max(0, ['Full!', 'Out!', 'Bounced twice!', 'Missed it!', 'Roller!', 'Too far!'].indexOf(why)), 0, this.pts[0], this.pts[1]]); }
     super.out(r, why, x, z);
   }
   drawMeter(q, i) { if (!q.far) super.drawMeter(q, i); }

@@ -260,12 +260,13 @@ Object.assign(RL, {
   shareText(two, r) {
     const g = this.current, p = g?.pts; if (!p) return '';
     const won = p[1] > p[0], kind = Kid.look()?.kind, who = kind && kind !== 'human' ? ` as the ${kind[0].toUpperCase()}${kind.slice(1)}` : '', rally = g.stats?.rally > 1 ? ` · longest rally ${g.stats.rally}` : '';
-    const line = two ? `HANDBALL CHAMPIONS 26 — ${g.head || r?.notes?.[0] || 'Good game'}` : `HANDBALL CHAMPIONS 26 — ${won ? 'beat' : 'lost to'} ${RL.levels.name} ${p[1]}–${p[0]}${who}${rally}`;
-    return `${line}\nPlay it: ${location.href.split('#')[0].split('?')[0]}`;
+    const line = two ? `HANDBALL CHAMPIONS 26 — ${g.head || r?.notes?.[0] || 'Good game'}` : `HANDBALL CHAMPIONS 26 — ${g.steppedOff ? 'played' : won ? 'beat' : 'lost to'} ${RL.levels.name} ${p[1]}–${p[0]}${who}${rally}`;
+    return `${line}\nPlay it: ${RL.link?.here ? location.origin + location.pathname : 'https://tobybeed.github.io/handball-champions/'}`;
   },
   async shareResult(text) {
-    if (navigator.share && Input.device === 'touch') { try { await navigator.share({ title: 'HANDBALL CHAMPIONS 26', text }); return; } catch { /* cancelled or blocked: fall back to copying */ } }
-    try { await navigator.clipboard.writeText(text); this.ui.tip('Result copied. Paste it anywhere'); } catch { this.ui.tip('Could not copy the result'); }
+    if (navigator.share && Input.device === 'touch') { try { await navigator.share({ title: 'HANDBALL CHAMPIONS 26', text }); return; } catch (e) { if (e.name === 'AbortError') return; /* closed without sharing */ } }
+    const say = (t) => { const b = [...document.querySelectorAll('#card .row button')].find((b) => /^(Share result|Copied|Can’t copy)$/.test(b.textContent)); if (b) b.textContent = t; }; // on the button itself: tips are behind the card
+    try { await navigator.clipboard.writeText(text); say('Copied'); } catch { say('Can’t copy'); }
   },
 
   // Fixed 120 Hz simulation with interpolated drawing: motion is identical on a 60, 120 or 144 Hz screen.
@@ -284,7 +285,7 @@ Object.assign(RL, {
     if (now - (this.busyAt ?? -1e9) < 1500 || document.hidden) { P.t = P.n = 0; return; } // drawing clothes is slow for a moment, that's no reason to turn the graphics down
     if (raw >= 0.25) return; P.t += raw; if (++P.n < 90) return; const each = P.t / P.n; P.t = P.n = 0; if (each <= 1 / (this.phone ? 55 : 48) || (P.held && each < P.held * 1.2)) return;
     P.was ||= { each, q: this.quality };
-    if (this.quality > (this.phone ? 1.05 : 0.8)) sharp(this.quality > 1 ? Math.max(1, this.quality * 0.75) : 0.75);
+    if (this.quality > (this.phone ? 1.05 : 0.8)) sharp(this.quality > 1 ? Math.max(1, this.quality * 0.8) : 0.75);
     else if (!P.held && each > P.was.each * 0.92) { P.held = P.was.each; sharp(P.was.q); }
     else if (this.world.sun.shadow.mapSize.x > 1024) { this.world.sun.shadow.mapSize.set(1024, 1024); this.world.sun.shadow.map?.dispose(); this.world.sun.shadow.map = null; } else RL.lite = true;
   },
@@ -292,9 +293,9 @@ Object.assign(RL, {
   boot() {
     store.load(); const y = store.data.you; if (y && typeof y.name === 'string') Kid.you = { name: y.name.slice(0, 12), look: y.look, ...(typeof MAIN !== 'undefined' ? { main: { ...RL.EDIT.clean(y.main?.kind ? y.main : { glow: y.main?.glow }), name: 'You' } } : {}) }; if (RL.ORDER && !(store.data.v >= 2)) { const m = Kid.you.main; if (m?.cut === 'messy') m.cut = 'buzz'; if (m?.mouth === 'smile') m.mouth = 'calm'; store.data.v = 2; if (m) { store.data.you = { ...Kid.you }; store.save(); } } if (store.data.level >= 0 && store.data.level <= 6) RL.levels.at = store.data.level | 0; for (const id of ORDER) if (store.data[id] >= 0) { store.data[`${id}@3`] ??= store.data[id]; delete store.data[id]; } if (RL.ORDER) [['easy', 1], ['medium', 3], ['hard', 5]].forEach(([o, l]) => { if (store.data[o] >= 0) { store.data[`duel@${l}`] ??= store.data[o]; delete store.data[o]; } }); const cv = $('view'); this.renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: !this.phone, // RL.post smooths the picture anyway
       powerPreference: 'high-performance' }); this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap; // Modest supersampling on standard desktop displays, within a pixel budget.
-    const nativeScale = Math.min(devicePixelRatio || 1, 2, this.phone ? Math.sqrt((1280 * 720) / Math.max(1, innerWidth * innerHeight)) : 2);
+    const nativeScale = Math.min(devicePixelRatio || 1, this.phone ? Math.sqrt(1450000 / Math.max(1, innerWidth * innerHeight)) : 2);
     const extraScale = matchMedia('(pointer: fine)').matches && this.renderer.capabilities.isWebGL2
-      ? Math.min(1.35, Math.sqrt(3000000 / Math.max(1, innerWidth * innerHeight))) : 1;
+      ? Math.min(1.5, Math.sqrt(4600000 / Math.max(1, innerWidth * innerHeight))) : 1;
     this.quality = Math.max(nativeScale, extraScale); this.renderer.setPixelRatio(this.quality);
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(42, 1, 0.3, 220); this.cam.init(this.camera); this.size(); addEventListener('resize', () => this.size());
     this.post?.init(this.renderer); this.world.init(this.scene); this.fx.init(this.scene); this.ui.init(); document.body.dataset.view = 'title'; this.load(() => new Hub()); $('loading').remove(); this.audio.wake(); RL.net?.connect(); RL.link?.boot();

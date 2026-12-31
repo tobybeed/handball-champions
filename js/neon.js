@@ -164,7 +164,9 @@ RL.world = {
       // the hall floor round it: satin navy boards, a run-off area and painted lines, brighter where the floodlights fall
       if(inC<.5){vec2 bd2=vec2(p.x/.62,p.y/3.4);float col=floor(bd2.x);bd2.y+=h1(col)*7.;float pl=h2(vec2(col,floor(bd2.y)));vec2 jf=abs(fract(bd2)-.5),fw=fwidth(vec2(p.x/.62,p.y/3.4));float joint=max(smoothstep(.5-.018-fw.x,.5-.004,jf.x)*min(1.,.05/fw.x),smoothstep(.5-.004-fw.y,.5,jf.y)*min(1.,.02/fw.y));
         float glow=exp(-dot(p*vec2(.10,.13),p*vec2(.10,.13)));vec3 bdc=mix(vec3(.0030,.0125,.044),vec3(.0050,.021,.070),pl)*(.45+1.5*glow);bdc*=1.-joint*.55;
-        vec2 e=abs(p)-uCourt;float o=length(max(e,0.))+min(max(e.x,e.y),0.),pw=fwidth(o);bdc=mix(bdc,vec3(.004,.032,.088)*(.6+1.2*glow),smoothstep(1.3+pw,1.3,o));bdc+=vec3(.02,.42,.66)*.62*(1.-smoothstep(.022,.022+pw,abs(o-1.3)));bdc+=vec3(.90,.42,.05)*.20*(1.-smoothstep(.016,.016+pw,abs(o-1.45)));float ed=16.85-length(vec2(p.x,p.y/.9));bdc+=vec3(.0,.055,.10)*exp(-ed*1.5);c=bdc;}
+        vec2 e=abs(p)-uCourt;float o=length(max(e,0.))+min(max(e.x,e.y),0.),pw=fwidth(o);bdc=mix(bdc,vec3(.004,.032,.088)*(.6+1.2*glow),smoothstep(1.3+pw,1.3,o));bdc+=vec3(.02,.42,.66)*.62*(1.-smoothstep(.022,.022+pw,abs(o-1.3)));bdc+=vec3(.90,.42,.05)*.20*(1.-smoothstep(.016,.016+pw,abs(o-1.45)));float ed=16.85-length(vec2(p.x,p.y/.9));bdc+=vec3(.0,.055,.10)*exp(-ed*1.5);
+        float bs=length(vec2(abs(p.x)-uCourt.x-2.9,max(p.y-6.1,0.)+max(-p.y-uCourt.y-2.5,0.))),bb=length(vec2(max(abs(p.x)-uCourt.x-1.9,0.),p.y+uCourt.y+3.5)),bk=min(bs,bb);bdc*=1.-uK*.6*exp(-bk*bk*16.);c=bdc;
+        ${RL.phone ? '' : `vec3 Rf=reflect(-V,normalize(vec3((ns(p*vec2(9.,2.))-.5)*.05,1.,(ns(p*vec2(9.,2.)+7.)-.5)*.10)));float hl=0.;for(int i=0;i<4;i++){float s=i<2?-1.:1.,a=(i==0||i==3)?1.05:.5;vec3 q=vec3(s*sin(a)*24.,15.3,-cos(a)*21.6)-vec3(p.x,0.,p.y);vec3 l=normalize(q);vec2 dv=vec2(dot(Rf,normalize(vec3(-l.z,0.,l.x))),Rf.y-l.y);hl+=exp(-dv.x*dv.x*75.-dv.y*dv.y*9.)*step(0.,dot(Rf.xz,l.xz));}c+=vec3(.10,.24,.42)*hl*uK*(1.-joint*.7)*(.55+.45*pl)*.30;`}}
       float pool=0.;for(int i=0;i<4;i++){vec2 q=vW.xz-uWho[i];pool=max(pool,exp(-dot(q,q)*1.1));}pool*=uK;c*=1.-pool*.93;
       for(int i=0;i<6;i++){float a=uT-uR[i].z;if(a<2.2){vec2 q=vW.xz-uR[i].xy;float k=exp(-dot(q,q)*2.2)*exp(-a*4.5)*uR[i].w;c+=uRC[i]*k*(line*inC*1.1+.12);}}
       float bd=length(vW.xz-uBall.xz);c+=uBallC*(.22*exp(-bd*bd*2.4)+line*inC*.4*exp(-bd*1.5))/(1.+uBall.y*.6);
@@ -239,12 +241,12 @@ RL.post = {
   mirror: true, flashC: lin('#000'), flashV: 0,
   init(r) {
     this.r = r; this.size = new T.Vector2(); const gl = r.getContext(); this.ok = r.capabilities.isWebGL2 && !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')); if (!this.ok) return;
-    const rt = (s = 0) => new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: s }); this.main = rt(4); this.ref = rt(); this.ref.texture.minFilter = T.LinearFilter; this.lv = [0, 1, 2].map(() => [rt(), rt()]);
+    const small = RL.phone && this.packs(r), rt = (s = 0) => { const q = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: s }); if (small) { q.texture.format = 'RGB'; q.texture.internalFormat = 'R11F_G11F_B10F'; } return q; }; this.small = small; this.main = rt(4); this.ref = rt(); this.ref.texture.minFilter = T.LinearFilter; this.lv = (RL.phone ? [0, 1, 2] : [0, 1, 2, 3]).map(() => [rt(), rt()]);
     this.cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.quad = new T.Mesh(new T.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.qs = new T.Scene(); this.qs.add(this.quad); this.mc = new T.PerspectiveCamera(); this.flip = new T.Matrix4().makeScale(1, -1, 1); this.turn = new T.Matrix4().makeScale(-1, 1, 1); this.mm = new T.Matrix4();
     const vs = 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', mk = (u, fs) => new T.ShaderMaterial({ uniforms: u, vertexShader: vs, fragmentShader: fs, depthTest: false, depthWrite: false });
     this.pick = mk({ t: { value: null }, p: { value: new T.Vector2() }, k: { value: 0 } }, 'uniform sampler2D t;uniform vec2 p;uniform float k;varying vec2 v;void main(){vec3 c=(texture2D(t,v+p*vec2(-1,-1)).rgb+texture2D(t,v+p*vec2(1,-1)).rgb+texture2D(t,v+p*vec2(-1,1)).rgb+texture2D(t,v+p).rgb)*.25;c=min(c,vec3(5.));if(k>.5){float l=max(c.r,max(c.g,c.b));c*=smoothstep(1.02,1.9,l);}gl_FragColor=vec4(c,1.);}');
     this.blur = mk({ t: { value: null }, p: { value: new T.Vector2() } }, 'uniform sampler2D t;uniform vec2 p;varying vec2 v;void main(){vec3 c=texture2D(t,v).rgb*.227;c+=(texture2D(t,v+p*1.385).rgb+texture2D(t,v-p*1.385).rgb)*.316;c+=(texture2D(t,v+p*3.231).rgb+texture2D(t,v-p*3.231).rgb)*.0702;gl_FragColor=vec4(c,1.);}');
-    this.mix = mk({ pixel: { value: new T.Vector2() }, t: { value: null }, a: { value: null }, b: { value: null }, c: { value: null }, s: { value: 0 }, f: { value: V(0, 0, 0) }, k: U.calm }, `uniform vec2 pixel;uniform sampler2D t,a,b,c;uniform float s,k;uniform vec3 f;varying vec2 v;void main(){vec2 d=v-.5;vec2 o=d*s;vec3 m=vec3(texture2D(t,v+o).r,texture2D(t,v).g,texture2D(t,v-o).b);
+    this.mix = mk({ pixel: { value: new T.Vector2() }, t: { value: null }, a: { value: null }, b: { value: null }, c: { value: null }, d: { value: null }, s: { value: 0 }, f: { value: V(0, 0, 0) }, k: U.calm }, `uniform vec2 pixel;uniform sampler2D t,a,b,c,d;uniform float s,k;uniform vec3 f;varying vec2 v;void main(){vec2 e=v-.5;vec2 o=e*s;vec3 m=vec3(texture2D(t,v+o).r,texture2D(t,v).g,texture2D(t,v-o).b);
       // Local contrast in linear light. Limit detail to the neighbourhood and leave HDR lights alone.
       vec2 dx=vec2(pixel.x,0.),dy=vec2(0.,pixel.y);
       vec3 l=texture2D(t,v-dx).rgb,r=texture2D(t,v+dx).rgb;
@@ -253,7 +255,7 @@ RL.post = {
       vec3 detail=m-.25*(l+r+top+bot);
       vec3 gain=${RL.phone ? '.5/(1.+3.*(hi-lo))' : '.24/(1.+4.*(hi-lo))'}; // phones draw fewer dots, so they get more sharpening
       m=clamp(m+gain*detail,min(m,lo),max(m,hi));
-      m+=texture2D(a,v).rgb*(.4-.1*k)+texture2D(b,v).rgb*(.32-.12*k)+texture2D(c,v).rgb*(.26-.13*k);m+=f*(.25+dot(d,d));m*=1.-dot(d,d)*.75;m*=.92;m=clamp((m*(2.51*m+.03))/(m*(2.43*m+.59)+.14),0.,1.);
+      m+=texture2D(a,v).rgb*(.4-.1*k)+texture2D(b,v).rgb*(.32-.12*k)+texture2D(c,v).rgb*(.26-.13*k)${RL.phone ? '' : '+texture2D(d,v).rgb*(.10+.06*k)'};m+=f*(.25+dot(e,e));m*=1.-dot(e,e)*.75;m*=.92;m=clamp((m*(2.51*m+.03))/(m*(2.43*m+.59)+.14),0.,1.);
       // richer colour during a match: dull colours gain the most, warm ones (skin) only a little
       float mx=max(m.r,max(m.g,m.b)),mn=min(m.r,min(m.g,m.b)),warm=smoothstep(.0,.12,m.r-m.b)*smoothstep(-.02,.05,m.g-m.b);m=clamp(mix(vec3(dot(m,vec3(.2126,.7152,.0722))),m,1.+k*(.42-.24*(mx-mn))*(1.-.7*warm)),0.,1.);
       gl_FragColor=vec4(m,1.);
@@ -261,16 +263,21 @@ RL.post = {
       gl_FragColor.rgb+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/${RL.phone ? '400.' : '200.'}; // a touch of grain, so soft light never steps into rings
       }`);
   },
+  // Can this graphics chip draw into the packed colour format, smoothing included? It takes half the memory.
+  packs(r) {
+    const g = r.getContext(); if (!r.capabilities.isWebGL2 || !g.getExtension('EXT_color_buffer_float')) return false; const was = g.getParameter(g.FRAMEBUFFER_BINDING), f = g.createFramebuffer(), b = g.createRenderbuffer(); g.bindFramebuffer(g.FRAMEBUFFER, f); g.bindRenderbuffer(g.RENDERBUFFER, b); g.renderbufferStorageMultisample(g.RENDERBUFFER, 4, g.R11F_G11F_B10F, 8, 8); g.framebufferRenderbuffer(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.RENDERBUFFER, b);
+    const ok = g.checkFramebufferStatus(g.FRAMEBUFFER) === g.FRAMEBUFFER_COMPLETE && !g.getError(); g.bindRenderbuffer(g.RENDERBUFFER, null); g.bindFramebuffer(g.FRAMEBUFFER, was); g.deleteFramebuffer(f); g.deleteRenderbuffer(b); return ok;
+  },
   pass(m, to) { this.quad.material = m; this.r.setRenderTarget(to); this.r.render(this.qs, this.cam); },
   flash(c, v) { if (!RL.reduced) { this.flashC.set(c); this.flashV = v; } },
   render(scene, cam) {
     const r = this.r, W = RL.world, z = r.getDrawingBufferSize(this._z ||= new T.Vector2()); if (!this.ok) return r.render(scene, cam);
-    if (!z.equals(this.size)) { this.size.copy(z); this.main.setSize(z.x, z.y); this.ref.setSize(Math.max(2, z.x >> 1), Math.max(2, z.y >> 1)); this.lv.forEach((l, i) => l.forEach((q) => q.setSize(Math.max(2, z.x >> (i + 2)), Math.max(2, z.y >> (i + 2))))); W.floorU.uRes.value.copy(z); }
+    if (!z.equals(this.size)) { this.size.copy(z); this.main.setSize(z.x, z.y); this.ref.setSize(Math.max(2, Math.round(z.x * 0.6)), Math.max(2, Math.round(z.y * 0.6))); this.lv.forEach((l, i) => l.forEach((q) => q.setSize(Math.max(2, z.x >> (i + 2)), Math.max(2, z.y >> (i + 2))))); W.floorU.uRes.value.copy(z); }
     const mirror = !RL.phone && RL.mode !== "title" && this.mirror && RL.quality > 0.8;
     if (mirror) { const m = this.mc; cam.updateMatrixWorld(); this.mm.multiplyMatrices(this.flip, cam.matrixWorld).multiply(this.turn); this.mm.decompose(m.position, m.quaternion, m.scale); m.projectionMatrix.copy(cam.projectionMatrix); m.projectionMatrixInverse.copy(cam.projectionMatrixInverse); W.floor.visible = W.sky.visible = false; r.setRenderTarget(this.ref); r.render(scene, m); W.floor.visible = W.sky.visible = true; W.floorU.uM.value = this.ref.texture; }
     W.floorU.uOn.value = mirror ? 1 : 0; r.setRenderTarget(this.main); r.render(scene, cam);
     let src = this.main.texture; this.lv.forEach(([a, b], i) => { const p = this.pick.uniforms; p.t.value = src; p.p.value.set(.25 / a.width, .25 / a.height); p.k.value = i ? 0 : 1; this.pass(this.pick, a); const q = this.blur.uniforms; q.t.value = a.texture; q.p.value.set(1 / a.width, 0); this.pass(this.blur, b); q.t.value = b.texture; q.p.value.set(0, 1 / a.height); this.pass(this.blur, a); src = a.texture; });
-    const u = this.mix.uniforms; u.t.value = this.main.texture; u.a.value = this.lv[0][0].texture; u.b.value = this.lv[1][0].texture; u.c.value = this.lv[2][0].texture; u.pixel.value.set(1 / z.x, 1 / z.y); u.s.value = 0.00018 + RL.cam.trauma * 0.012; this.flashV *= 0.86; u.f.value.set(this.flashC.r, this.flashC.g, this.flashC.b).multiplyScalar(this.flashV); this.pass(this.mix, null);
+    const u = this.mix.uniforms; u.t.value = this.main.texture; u.a.value = this.lv[0][0].texture; u.b.value = this.lv[1][0].texture; u.c.value = this.lv[2][0].texture; if (this.lv[3]) u.d.value = this.lv[3][0].texture; u.pixel.value.set(1 / z.x, 1 / z.y); u.s.value = 0.00018 + RL.cam.trauma * 0.012; this.flashV *= 0.86; u.f.value.set(this.flashC.r, this.flashC.g, this.flashC.b).multiplyScalar(this.flashV); this.pass(this.mix, null);
   },
 };
 

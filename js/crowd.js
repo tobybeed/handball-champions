@@ -40,12 +40,15 @@
           attribute vec4 traits;
           uniform float clockTime, excitement;
           uniform vec3 nearCol, farCol;
+          varying float lit, snap;
           varying vec4 fan;
           varying vec3 shirt;
           varying vec2 p;
           varying float dim;
           void main(){
             dim=instanceMatrix[3].y>6.?0.39:0.54; // the house lights are down: the top tier is darker
+            float hy=instanceMatrix[3].y; lit=exp(-(hy>6.?hy-6.8:hy-1.4)*.9); // the front rows catch light from the boards below them
+            snap=step(.994,fract(sin(dot(traits.xy,vec2(127.1,311.7))+floor(clockTime*7.+traits.z*7.)*1.37)*43758.5453))*smoothstep(.55,.9,excitement); // cameras go off when a point is won
             float phase=traits.x*6.28318;
             float wave=sin(clockTime*5.6+instanceMatrix[3].x*.32+phase*.6);
             float lift=excitement*(.5+.5*wave)*(.045+.12*traits.y);
@@ -64,7 +67,7 @@
           varying vec4 fan;
           varying vec3 shirt;
           varying vec2 p;
-          varying float dim;
+          varying float dim, lit, snap;
           void main(){
             float x=abs(p.x);
             float shoulder=length(vec2(max(x-.094,0.),max(p.y-.65,0.)))-.124;
@@ -85,6 +88,8 @@
             }
             c+=vec3(.004,.010,.017)*smoothstep(-.058,0.,edge);
             c=mix(vec3(dot(c,vec3(.3,.5,.2)))*vec3(.55,.85,1.45),c,.62)*dim; // the same blue house light as the hall
+            c+=vec3(.0,.016,.031)*lit*(.35+.65*smoothstep(.95,.2,p.y))*(.4+.6*smoothstep(-.07,0.,edge));
+            c+=vec3(1.3,1.45,1.6)*snap*smoothstep(.11,.0,length(p-vec2(.0,.78)));
             if(fan.z<.018) c=mix(c,vec3(.64,.82,.94),1.-smoothstep(.015,.057,length(p-vec2(.098,.625))));
             gl_FragColor=vec4(c,coverage);
           }`

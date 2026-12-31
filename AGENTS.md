@@ -87,10 +87,11 @@ One server on port 4188 is enough; check `http://localhost:4188/` before startin
 
 ## Lab branch (`lab/quick-wins`)
 
-Commits on top of `main` (`4937fe8`), local only:
-- `62d1cf8` — Three.js r160 bundled as `js/three.min.js`; CDN tags replaced by one local `<script>`.
-- `4052060` — `js/welcome.js` first-run card + `Play now`; serve tip wording in `handball.js`, `doubles.js`, `net.js`.
-- `12d7740` — `Share result` action + `RL.shareText()` / `RL.shareResult()` in `main.js`.
+Commits on top of `origin/main` (`fb86279`, rebased 31 Dec — pre-rebase backup on `lab/pre-rebase-backup`), local only:
+- `9d5d336` — Three.js r160 bundled as `js/three.min.js`; CDN tags replaced by one local `<script>`.
+- `3703ca5` — `js/welcome.js` first-run card + `Play now`; serve tip wording in `handball.js`, `doubles.js`, `net.js`.
+- `f57e6f7` — `Share result` action + `RL.shareText()` / `RL.shareResult()` in `main.js`.
+- `72bea66` — `AGENTS.md` + `DESIGN.md`.
 
 Docs outside the repo: `handball-lab\QA-round1.md` (QA findings), `Handball Champions 26 - Improvement Research.md` (prioritised backlog + portal notes), `handball-lab\OVERNIGHT-QUEUE.md` (work log). See `DESIGN.md` for rules, tone and content.
 
